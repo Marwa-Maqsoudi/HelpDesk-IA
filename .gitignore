@@ -1,0 +1,22 @@
+
+# Environnement Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Tests et couverture
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Configuration et secrets
+.env
+.env.*
+!.env.example
+
+# Editeur
+.vscode/
+
+# Données locales
+data/*
+!data/.gitkeep
