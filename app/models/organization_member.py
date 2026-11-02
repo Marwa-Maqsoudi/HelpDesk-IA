@@ -1,0 +1,85 @@
+
+from datetime import datetime
+
+from sqlalchemy import (
+    String,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    UniqueConstraint,
+    CheckConstraint,
+    func
+)
+
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.user import User
+    from app.models.organization import Organization
+
+
+class OrganizationMember(Base):
+    __tablename__ = "organization_members"
+
+    # Contraintes
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "organization_id",
+            name="uq_user_organization"
+        ),
+        CheckConstraint(
+            "role IN ('owner', 'admin', 'member')",
+            name="ck_organization_member_role"
+        ),
+    )
+
+    # Identification
+    id: Mapped[int] = mapped_column(
+        primary_key=True,
+        index=True
+    )
+
+    # Clés étrangères
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+
+    organization_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+
+    # Rôle
+    role: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False
+    )
+
+    # Dates et état
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        nullable=False
+    )
+
+    # Relations
+    user: Mapped["User"] = relationship(
+        back_populates="organization_memberships"
+    )
+
+    organization: Mapped["Organization"] = relationship(
+        back_populates="memberships"
+    )
