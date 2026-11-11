@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKey,
     JSON,
     CheckConstraint,
+    Boolean,
     func
 )
 
@@ -59,14 +60,14 @@ class Ticket(Base):
     )
 
     # Informations du client
-    requester_name: Mapped[str | None] = mapped_column(
+    requester_name: Mapped[str] = mapped_column(
         String(150),
-        nullable=True
+        nullable=False
     )
 
-    requester_email: Mapped[str | None] = mapped_column(
+    requester_email: Mapped[str] = mapped_column(
         String(255),
-        nullable=True
+        nullable=False
     )
 
     # Contenu du ticket
@@ -128,6 +129,17 @@ class Ticket(Base):
     )
 
     resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+
+    is_deleted: Mapped[bool] = mapped_column(
+    Boolean,
+    default=False,
+    nullable=False
+    )
+
+    deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True
     )

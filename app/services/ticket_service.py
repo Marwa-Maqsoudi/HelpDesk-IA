@@ -1,0 +1,359 @@
+
+from collections.abc import Callable
+
+from sqlalchemy.orm import Session
+
+from app.models.ticket import Ticket
+from app.repositories import ticket_repository as repo
+
+from app.schemas.ticket import (
+    TicketCreate,
+    TicketUpdate,
+    TicketStatusUpdate,
+    TicketAssign,
+    TicketFinalResponseUpdate,
+)
+
+
+class TicketService:
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    # ==========================================
+    # METHODES INTERNES
+    # ==========================================
+
+    def _save_ticket(
+        self,
+        operation: Callable[[], Ticket]
+    ) -> Ticket:
+        """
+        Execute une operation sur un ticket,
+        valide la transaction et retourne
+        le ticket actualise.
+        """
+
+        try:
+            ticket = operation()
+
+            self.db.commit()
+            self.db.refresh(ticket)
+
+            return ticket
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    @staticmethod
+    def _validate_pagination(
+        skip: int,
+        limit: int
+    ) -> None:
+        """
+        Verifie les parametres de pagination.
+        """
+
+        if skip < 0:
+            raise ValueError(
+                "skip doit etre superieur ou egal a 0."
+            )
+
+        if not 1 <= limit <= 100:
+            raise ValueError(
+                "limit doit etre compris entre 1 et 100."
+            )
+
+    # ==========================================
+    # CREATE : CREER UN TICKET
+    # ==========================================
+
+    def create_ticket(
+        self,
+        organization_id: int,
+        data: TicketCreate
+    ) -> Ticket:
+
+        ticket_data = data.model_dump()
+
+        # Valeurs controlees par le backend
+        ticket_data.update({
+            "organization_id": organization_id,
+            "channel": "form",
+            "status": "open",
+            "assigned_to": None,
+            "is_deleted": False,
+            "deleted_at": None,
+        })
+
+        return self._save_ticket(
+            lambda: repo.create_ticket(
+                self.db,
+                ticket_data
+            )
+        )
+
+    # ==========================================
+    # READ : RECUPERER UN TICKET
+    # ==========================================
+
+    def get_ticket(
+        self,
+        ticket_id: int,
+        organization_id: int
+    ) -> Ticket:
+
+        ticket = repo.get_ticket_by_id(
+            db=self.db,
+            ticket_id=ticket_id,
+            organization_id=organization_id
+        )
+
+        if ticket is None:
+            raise ValueError("Ticket introuvable.")
+
+        return ticket
+
+    # ==========================================
+    # READ : RECUPERER TOUS LES TICKETS
+    # ==========================================
+
+    def get_tickets(
+        self,
+        organization_id: int,
+        status: str | None = None,
+        urgency: str | None = None,
+        category: str | None = None,
+        language: str | None = None,
+        channel: str | None = None,
+        assigned_to: int | None = None,
+        search: str | None = None,
+        skip: int = 0,
+        limit: int = 20
+    ) -> list[Ticket]:
+
+        self._validate_pagination(skip, limit)
+
+        return repo.get_all_tickets(
+            db=self.db,
+            organization_id=organization_id,
+            status=status,
+            urgency=urgency,
+            category=category,
+            language=language,
+            channel=channel,
+            assigned_to=assigned_to,
+            search=search,
+            skip=skip,
+            limit=limit
+        )
+
+    # ==========================================
+    # UPDATE : MODIFIER LES INFORMATIONS
+    # ==========================================
+
+    def update_ticket(
+        self,
+        ticket_id: int,
+        organization_id: int,
+        data: TicketUpdate
+    ) -> Ticket:
+
+        ticket = self.get_ticket(
+            ticket_id,
+            organization_id
+        )
+
+        # Recuperer uniquement les champs envoyes
+        update_data = data.model_dump(
+            exclude_unset=True
+        )
+
+        if not update_data:
+            raise ValueError(
+                "Aucune modification fournie."
+            )
+
+        # Ces champs ne peuvent pas etre NULL
+        required_fields = {
+            "requester_name",
+            "requester_email",
+            "subject",
+            "description",
+        }
+
+        for field in required_fields:
+            if field in update_data and update_data[field] is None:
+                raise ValueError(
+                    f"Le champ {field} ne peut pas etre vide."
+                )
+
+        return self._save_ticket(
+            lambda: repo.update_ticket(
+                self.db,
+                ticket,
+                update_data
+            )
+        )
+
+    # ==========================================
+    # UPDATE : MODIFIER LE STATUT
+    # ==========================================
+
+    def update_ticket_status(
+        self,
+        ticket_id: int,
+        organization_id: int,
+        data: TicketStatusUpdate
+    ) -> Ticket:
+
+        ticket = self.get_ticket(
+            ticket_id,
+            organization_id
+        )
+
+        return self._save_ticket(
+            lambda: repo.update_ticket_status(
+                self.db,
+                ticket,
+                data.status
+            )
+        )
+
+    # ==========================================
+    # ASSIGN : AFFECTER UN AGENT
+    # ==========================================
+
+    def assign_ticket(
+        self,
+        ticket_id: int,
+        organization_id: int,
+        data: TicketAssign
+    ) -> Ticket:
+
+        ticket = self.get_ticket(
+            ticket_id,
+            organization_id
+        )
+
+        # Verifier que l'agent appartient
+        # a la meme organisation
+        is_member = repo.is_user_member_of_organization(
+            self.db,
+            data.assigned_to,
+            organization_id
+        )
+
+        if not is_member:
+            raise ValueError(
+                "Cet utilisateur n'appartient pas "
+                "a cette organisation."
+            )
+
+        return self._save_ticket(
+            lambda: repo.assign_ticket(
+                self.db,
+                ticket,
+                data.assigned_to
+            )
+        )
+
+    # ==========================================
+    # UPDATE : ENREGISTRER LA REPONSE FINALE
+    # ==========================================
+
+    def update_final_response(
+        self,
+        ticket_id: int,
+        organization_id: int,
+        data: TicketFinalResponseUpdate
+    ) -> Ticket:
+
+        ticket = self.get_ticket(
+            ticket_id,
+            organization_id
+        )
+
+        return self._save_ticket(
+            lambda: repo.update_final_response(
+                self.db,
+                ticket,
+                data.final_response
+            )
+        )
+
+    # ==========================================
+    # DELETE : SUPPRESSION LOGIQUE
+    # ==========================================
+
+    def delete_ticket(
+        self,
+        ticket_id: int,
+        organization_id: int
+    ) -> Ticket:
+
+        ticket = self.get_ticket(
+            ticket_id,
+            organization_id
+        )
+
+        return self._save_ticket(
+            lambda: repo.delete_ticket(
+                self.db,
+                ticket
+            )
+        )
+
+    # ==========================================
+    # READ : RECUPERER LES TICKETS SUPPRIMES
+    # ==========================================
+
+    def get_deleted_tickets(
+        self,
+        organization_id: int,
+        skip: int = 0,
+        limit: int = 20
+    ) -> list[Ticket]:
+
+        self._validate_pagination(skip, limit)
+
+        return repo.get_deleted_tickets(
+            db=self.db,
+            organization_id=organization_id,
+            skip=skip,
+            limit=limit
+        )
+
+    # ==========================================
+    # RESTORE : RESTAURER UN TICKET
+    # ==========================================
+
+    def restore_ticket(
+        self,
+        ticket_id: int,
+        organization_id: int
+    ) -> Ticket:
+
+        # Rechercher meme si le ticket est supprime
+        ticket = repo.get_ticket_by_id(
+            db=self.db,
+            ticket_id=ticket_id,
+            organization_id=organization_id,
+            include_deleted=True
+        )
+
+        if ticket is None:
+            raise ValueError("Ticket introuvable.")
+
+        if not ticket.is_deleted:
+            raise ValueError(
+                "Ce ticket n'est pas supprime."
+            )
+
+        return self._save_ticket(
+            lambda: repo.restore_ticket(
+                self.db,
+                ticket
+            )
+        )
