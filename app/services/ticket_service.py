@@ -80,7 +80,7 @@ class TicketService:
         # Valeurs controlees par le backend
         ticket_data.update({
             "organization_id": organization_id,
-            "channel": "form",
+            "channel": data.channel,
             "status": "open",
             "assigned_to": None,
             "is_deleted": False,

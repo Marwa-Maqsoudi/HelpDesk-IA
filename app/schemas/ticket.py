@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 # Valeurs autorisées
 TicketStatus = Literal["open", "pending", "resolved", "closed"]
 TicketUrgency = Literal["low", "medium", "high", "critical"]
-TicketChannel = Literal["form"]
+TicketChannel = Literal["form", "api", "email"]
 
 
 # Création d'un ticket
@@ -20,6 +20,7 @@ class TicketCreate(BaseModel):
 
     subject: str = Field(min_length=1, max_length=255)
     description: str = Field(min_length=1)
+    channel: TicketChannel = "form"
 
 
 # Modification des informations du ticket
