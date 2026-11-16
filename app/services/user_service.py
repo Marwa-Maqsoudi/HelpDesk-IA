@@ -1,0 +1,217 @@
+import hashlib
+import hmac
+import secrets
+from sqlalchemy.orm import Session
+from app.models.user import User
+from app.repositories.user_repository import UserRepository
+from app.schemas.user import (
+    UserCreate,
+    UserUpdate,
+    UserPasswordChange
+)
+
+
+class UserService:
+
+    def __init__(self, db: Session):
+        self.db = db
+        self.user_repository = UserRepository(db)
+
+    # Password Security
+    @staticmethod
+    def hash_password(password: str) -> str:
+        salt = secrets.token_hex(16)
+
+        password_hash = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            salt.encode("utf-8"),
+            600_000
+        ).hex()
+
+        return f"{salt}${password_hash}"
+
+    @staticmethod
+    def verify_password(password: str, stored_hash: str) -> bool:
+        try:
+            salt, expected_hash = stored_hash.split("$", 1)
+
+            password_hash = hashlib.pbkdf2_hmac(
+                "sha256",
+                password.encode("utf-8"),
+                salt.encode("utf-8"),
+                600_000
+            ).hex()
+
+            return hmac.compare_digest(
+                password_hash,
+                expected_hash
+            )
+
+        except ValueError:
+            return False
+
+    # Create User
+    def create_user(self, user_data: UserCreate) -> User:
+        try:
+            existing_user = self.user_repository.get_by_email(
+                str(user_data.email)
+            )
+
+            if existing_user:
+                raise ValueError("Email already exists")
+
+            data = user_data.model_dump(exclude={"password"})
+
+            data["password_hash"] = self.hash_password(
+                user_data.password
+            )
+
+            user = self.user_repository.create(data)
+
+            self.db.commit()
+            self.db.refresh(user)
+
+            return user
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    # Get User by ID
+    def get_user_by_id(self, user_id: int) -> User:
+        user = self.user_repository.get_by_id(user_id)
+
+        if not user:
+            raise ValueError("User not found")
+
+        return user
+
+    # Get User by Email
+    def get_user_by_email(self, email: str) -> User:
+        user = self.user_repository.get_by_email(email)
+
+        if not user:
+            raise ValueError("User not found")
+
+        return user
+
+    # Get All Users (Platform Admin only)
+    def get_all_users(self, actor: User) -> list[User]:
+        if not actor.is_platform_admin:
+            raise PermissionError("Platform Admin access required")
+
+        return self.user_repository.get_all()
+
+    # Update User Profile
+    def update_user(
+        self,
+        user_id: int,
+        user_data: UserUpdate,
+        actor: User
+    ) -> User:
+        user = self.get_user_by_id(user_id)
+
+        if actor.id != user.id and not actor.is_platform_admin:
+            raise PermissionError("You cannot update this account")
+
+        try:
+            data = user_data.model_dump(
+                exclude_unset=True,
+                exclude_none=True
+            )
+
+            updated_user = self.user_repository.update(user, data)
+
+            self.db.commit()
+            self.db.refresh(updated_user)
+
+            return updated_user
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    # Change Password
+    def change_password(
+        self,
+        user_id: int,
+        password_data: UserPasswordChange,
+        actor: User
+    ) -> User:
+        user = self.get_user_by_id(user_id)
+
+        if actor.id != user.id:
+            raise PermissionError("You can only change your own password")
+
+        if not self.verify_password(
+            password_data.current_password,
+            user.password_hash
+        ):
+            raise ValueError("Current password is incorrect")
+
+        try:
+            user.password_hash = self.hash_password(
+                password_data.new_password
+            )
+
+            self.db.commit()
+            self.db.refresh(user)
+
+            return user
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    # Deactivate User (Self or Platform Admin)
+    def deactivate_user(
+        self,
+        user_id: int,
+        actor: User
+    ) -> User:
+        user = self.get_user_by_id(user_id)
+
+        if actor.id != user.id and not actor.is_platform_admin:
+            raise PermissionError("You cannot deactivate this account")
+
+        if not user.is_active:
+            raise ValueError("User account is already inactive")
+
+        try:
+            deactivated_user = self.user_repository.deactivate(user)
+
+            self.db.commit()
+            self.db.refresh(deactivated_user)
+
+            return deactivated_user
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    # Reactivate User (Platform Admin only)
+    def activate_user(
+        self,
+        user_id: int,
+        actor: User
+    ) -> User:
+        if not actor.is_platform_admin:
+            raise PermissionError("Platform Admin access required")
+
+        user = self.get_user_by_id(user_id)
+
+        if user.is_active:
+            raise ValueError("User account is already active")
+
+        try:
+            activated_user = self.user_repository.activate(user)
+
+            self.db.commit()
+            self.db.refresh(activated_user)
+
+            return activated_user
+
+        except Exception:
+            self.db.rollback()
+            raise
