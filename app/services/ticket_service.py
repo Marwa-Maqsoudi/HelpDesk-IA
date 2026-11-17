@@ -15,6 +15,7 @@ from app.schemas.ticket import (
     TicketFinalResponseUpdate,
 )
 
+from app.models.user import User
 
 class TicketService:
 
@@ -256,8 +257,26 @@ class TicketService:
             organization_id
         )
 
+        # Verifier que l'utilisateur existe
+        user = self.db.get(
+            User,
+            data.assigned_to
+        )
+
+        if user is None:
+            raise ValueError(
+                "Utilisateur introuvable."
+            )
+
+        # Verifier que le compte global est actif
+        if not user.is_active:
+            raise ValueError(
+                "Impossible d'affecter ce ticket : "
+                "le compte de cet utilisateur est inactif."
+            )
+
         # Verifier que l'agent appartient
-        # a la meme organisation
+        # a la meme organisation et que son membership est actif
         is_member = repo.is_user_member_of_organization(
             self.db,
             data.assigned_to,
@@ -267,7 +286,7 @@ class TicketService:
         if not is_member:
             raise ValueError(
                 "Cet utilisateur n'appartient pas "
-                "a cette organisation."
+                "a cette organisation ou son membership est inactif."
             )
 
         return self._save_ticket(
@@ -277,6 +296,7 @@ class TicketService:
                 data.assigned_to
             )
         )
+
 
     # ==========================================
     # UPDATE : ENREGISTRER LA REPONSE FINALE

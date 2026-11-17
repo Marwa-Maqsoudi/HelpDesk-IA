@@ -7,8 +7,11 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base
 from app.models import Organization, Ticket
-from app.schemas.ticket import TicketCreate
+from app.schemas.ticket import TicketCreate, TicketAssign
 from app.services.ticket_service import TicketService
+
+from app.models.user import User
+from app.models.organization_member import OrganizationMember
 
 
 @pytest.fixture
@@ -142,3 +145,147 @@ def test_creer_ticket_organisation_active(
     )
 
     assert ticket_count == 1
+
+
+@pytest.fixture
+def ticket_a_affecter(db, organizations, ticket_data):
+    organization = organizations[0]
+    service = TicketService(db)
+
+    ticket = service.create_ticket(
+        organization_id=organization.id,
+        data=ticket_data,
+    )
+
+    return service, ticket, organization
+
+
+def creer_utilisateur(db, email, is_active=True):
+    user = User(
+        full_name="Agent Test",
+        email=email,
+        password_hash="hash_test",
+        is_active=is_active,
+    )
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    return user
+
+
+def creer_membership(db, user, organization, is_active=True):
+    membership = OrganizationMember(
+        user_id=user.id,
+        organization_id=organization.id,
+        role="member",
+        is_active=is_active,
+    )
+
+    db.add(membership)
+    db.commit()
+    db.refresh(membership)
+
+    return membership
+
+def test_affecter_ticket_utilisateur_actif_et_membre_actif(
+    db,
+    ticket_a_affecter,
+):
+    service, ticket, organization = ticket_a_affecter
+
+    user = creer_utilisateur(
+        db,
+        "agent@example.com",
+        is_active=True,
+    )
+
+    creer_membership(
+        db,
+        user,
+        organization,
+        is_active=True,
+    )
+
+    updated_ticket = service.assign_ticket(
+        ticket.id,
+        organization.id,
+        TicketAssign(assigned_to=user.id),
+    )
+
+    assert updated_ticket.assigned_to == user.id
+
+
+def test_refuser_affectation_utilisateur_inactif(
+    db,
+    ticket_a_affecter,
+):
+    service, ticket, organization = ticket_a_affecter
+
+    user = creer_utilisateur(
+        db,
+        "agent_inactif@example.com",
+        is_active=False,
+    )
+
+    creer_membership(
+        db,
+        user,
+        organization,
+        is_active=True,
+    )
+
+    with pytest.raises(ValueError, match="compte de cet utilisateur est inactif"):
+        service.assign_ticket(
+            ticket.id,
+            organization.id,
+            TicketAssign(assigned_to=user.id),
+        )
+
+    assert ticket.assigned_to is None
+
+
+def test_refuser_affectation_utilisateur_introuvable(
+    db,
+    ticket_a_affecter,
+):
+    service, ticket, organization = ticket_a_affecter
+
+    with pytest.raises(ValueError, match="Utilisateur introuvable"):
+        service.assign_ticket(
+            ticket.id,
+            organization.id,
+            TicketAssign(assigned_to=999),
+        )
+
+    assert ticket.assigned_to is None
+
+
+def test_refuser_affectation_membership_inactif(
+    db,
+    ticket_a_affecter,
+):
+    service, ticket, organization = ticket_a_affecter
+
+    user = creer_utilisateur(
+        db,
+        "agent_membership_inactif@example.com",
+        is_active=True,
+    )
+
+    creer_membership(
+        db,
+        user,
+        organization,
+        is_active=False,
+    )
+
+    with pytest.raises(ValueError, match="membership est inactif"):
+        service.assign_ticket(
+            ticket.id,
+            organization.id,
+            TicketAssign(assigned_to=user.id),
+        )
+
+    assert ticket.assigned_to is None
