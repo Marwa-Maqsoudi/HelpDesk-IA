@@ -1,3 +1,4 @@
+from app.models.organization import Organization
 
 from collections.abc import Callable
 
@@ -74,6 +75,24 @@ class TicketService:
         organization_id: int,
         data: TicketCreate
     ) -> Ticket:
+
+        # Verifier que l'organisation existe
+        organization = self.db.get(
+            Organization,
+            organization_id
+        )
+
+        if organization is None:
+            raise ValueError(
+                "Organisation introuvable."
+            )
+
+        # Verifier que l'organisation est active
+        if not organization.is_active:
+            raise ValueError(
+                "Impossible de creer un ticket : "
+                "cette organisation est inactive."
+            )
 
         ticket_data = data.model_dump()
 

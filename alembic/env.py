@@ -12,6 +12,7 @@ from app.models import (
     User,
     OrganizationMember,
     Ticket,
+    OrganizationRequest,
 )
 
 # Configuration Alembic
@@ -27,7 +28,7 @@ config.set_main_option(
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Métadonnées des quatre modèles
+# Métadonnées des cinq modèles
 target_metadata = Base.metadata
 
 

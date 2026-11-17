@@ -1,12 +1,13 @@
 
-from datetime import datetime, timezone
+from datetime import datetime
 
-from sqlalchemy import String, Boolean, DateTime, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import String, Boolean, DateTime, Text, func
 
 from app.database import Base
 from typing import TYPE_CHECKING
 
+# importer ces classes pour les outils de verification de types sans effectuer ces imports à l'exécution
 if TYPE_CHECKING:
     from app.models.organization_member import OrganizationMember
     from app.models.ticket import Ticket
@@ -60,7 +61,19 @@ class Organization(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
-        onupdate=func.now(),
+        onupdate=func.now(),  #mettre à jour la date lorsque la ligne est modifiée via SQLAlchemy
+        nullable=False
+    )
+
+    #le type d'organisation
+    organization_type: Mapped[str] = mapped_column(
+    String(100),
+    nullable=False
+    )
+
+    # Description de l'organisation
+    description: Mapped[str] = mapped_column(
+        Text,
         nullable=False
     )
 

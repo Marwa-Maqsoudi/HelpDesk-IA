@@ -1,0 +1,182 @@
+
+import re
+import unicodedata
+from datetime import datetime, timezone
+
+from sqlalchemy.orm import Session
+
+from app.models.organization import Organization
+from app.models.organization_member import OrganizationMember
+from app.models.organization_request import OrganizationRequest
+from app.repositories import organization_repository
+from app.repositories import organization_request_repository
+
+
+# Transformer le nom d'une organisation en slug utilisable dans une URL.
+def make_slug(value: str) -> str:
+    value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
+    value = re.sub(r"[^a-zA-Z0-9]+", "-", value.lower()).strip("-")
+    return value or "organization"
+
+
+class OrganizationRequestService:
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    # Créer une demande d'organisation.
+    def create_request(self, data: dict, requested_by: int):
+
+        # Nettoyer les espaces et normaliser les informations.
+        data = {
+            key: value.strip() if isinstance(value, str) else value
+            for key, value in data.items()
+        }
+
+        data["email"] = data["email"].lower()
+
+        # Refuser les champs textuels vides.
+        for field in ("name", "email", "organization_type", "description"):
+            if not data[field]:
+                raise ValueError(f"Le champ {field} ne peut pas être vide.")
+
+        # Vérifier les demandes identiques en attente.
+        duplicate = organization_request_repository.get_pending_duplicate(
+            self.db,
+            requested_by,
+            data["name"],
+            data["email"],
+        )
+
+        if duplicate:
+            raise ValueError(
+                "Vous avez déjà une demande identique en attente."
+            )
+
+        request = OrganizationRequest(
+            **data,
+            requested_by=requested_by,
+            status="pending",
+        )
+
+        try:
+            organization_request_repository.create(self.db, request)
+            self.db.commit()
+            self.db.refresh(request)
+            return request
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    # Consulter les demandes d'un utilisateur.
+    def list_user_requests(self, user_id: int):
+        return organization_request_repository.list_by_user(
+            self.db, user_id
+        )
+
+    # Récupérer les demandes en attente.
+    def list_pending_requests(self):
+        return organization_request_repository.list_pending(self.db)
+
+    # Approuver une demande et créer l'organisation correspondante.
+    def approve_request(self, request_id: int, platform_admin_id: int):
+
+        request = organization_request_repository.get_by_id(
+            self.db, request_id
+        )
+
+        if request is None:
+            raise ValueError("Demande introuvable.")
+
+        if request.status != "pending":
+            raise ValueError("Cette demande a déjà été traitée.")
+
+        # Générer un slug unique.
+        base_slug = make_slug(request.name)
+        slug = base_slug
+        suffix = 2
+
+        while organization_repository.get_by_slug(self.db, slug):
+            slug = f"{base_slug}-{suffix}"
+            suffix += 1
+
+        organization = Organization(
+            name=request.name,
+            email=request.email,
+            organization_type=request.organization_type,
+            description=request.description,
+            slug=slug,
+            is_active=True,
+        )
+
+        try:
+            # Créer l'organisation.
+            organization_repository.create(self.db, organization)
+
+            # Ajouter le demandeur comme propriétaire.
+            membership = OrganizationMember(
+                user_id=request.requested_by,
+                organization_id=organization.id,
+                role="owner",
+                is_active=True,
+            )
+            self.db.add(membership)
+
+            # Enregistrer l'approbation.
+            request.status = "approved"
+            request.reviewed_by = platform_admin_id
+            request.reviewed_at = datetime.now(timezone.utc)
+            request.organization_id = organization.id
+
+            # Tout valider dans une seule transaction.
+            self.db.commit()
+
+            self.db.refresh(request)
+            self.db.refresh(organization)
+
+            return request
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    # Rejeter une demande.
+    def reject_request(
+        self, request_id: int, platform_admin_id: int, reason: str
+    ):
+
+        request = organization_request_repository.get_by_id(
+            self.db, request_id
+        )
+
+        if request is None:
+            raise ValueError("Demande introuvable.")
+
+        if request.status != "pending":
+            raise ValueError("Cette demande a déjà été traitée.")
+
+        # Nettoyer et vérifier la raison du rejet.
+        reason = reason.strip()
+
+        if not reason:
+            raise ValueError("La raison du rejet est obligatoire.")
+
+        try:
+            request.status = "rejected"
+            request.reviewed_by = platform_admin_id
+            request.reviewed_at = datetime.now(timezone.utc)
+            request.rejection_reason = reason
+
+            self.db.commit()
+            self.db.refresh(request)
+
+            return request
+
+        except Exception:
+            self.db.rollback()
+            raise
+
+    # Récupérer toutes les demandes
+    def get_all_requests(self):
+        return organization_request_repository.get_all(self.db)

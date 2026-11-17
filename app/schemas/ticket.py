@@ -62,8 +62,8 @@ class TicketResponse(BaseModel):
     organization_id: int
     assigned_to: int | None
 
-    requester_name: str | None
-    requester_email: str | None
+    requester_name: str
+    requester_email: EmailStr
 
     subject: str
     description: str
