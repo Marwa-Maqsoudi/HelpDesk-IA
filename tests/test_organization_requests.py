@@ -255,3 +255,42 @@ def test_refus_doublon_avec_espaces_multiples(db, user):
             },
             user.id,
         )
+
+
+def test_refuser_demande_utilisateur_introuvable(db):
+    service = OrganizationRequestService(db)
+
+    with pytest.raises(ValueError, match="Utilisateur introuvable"):
+        service.create_request(
+            {
+                "name": "Entreprise Test",
+                "email": "contact@example.com",
+                "organization_type": "Entreprise",
+                "description": "Description de test suffisamment longue",
+            },
+            999,
+        )
+
+
+def test_refuser_demande_utilisateur_inactif(db):
+    inactive_user = User(
+        full_name="Utilisateur Inactif",
+        email="inactive@example.com",
+        password_hash="hash_test",
+        is_active=False,
+    )
+    db.add(inactive_user)
+    db.commit()
+
+    service = OrganizationRequestService(db)
+
+    with pytest.raises(ValueError, match="compte de cet utilisateur est inactif"):
+        service.create_request(
+            {
+                "name": "Entreprise Test",
+                "email": "contact@example.com",
+                "organization_type": "Entreprise",
+                "description": "Description de test suffisamment longue",
+            },
+            inactive_user.id,
+        )

@@ -162,3 +162,30 @@ def test_refuser_valeur_none_pour_champ_obligatoire(db, organizations):
             organizations[0].id,
             {"name": None},
         )
+
+
+def test_desactiver_organisation(db, organizations):
+    service = OrganizationService(db)
+
+    organization = service.deactivate_organization(organizations[0].id)
+
+    assert organization.is_active is False
+
+    # Vérifier qu'elle n'apparaît plus dans la liste active.
+    active_organizations = service.list_active_organizations()
+
+    assert all(org.id != organization.id for org in active_organizations)
+
+
+def test_desactiver_organisation_introuvable(db):
+    service = OrganizationService(db)
+
+    with pytest.raises(ValueError, match="Organisation introuvable"):
+        service.deactivate_organization(999)
+
+
+def test_refuser_double_desactivation(db, organizations):
+    service = OrganizationService(db)
+
+    with pytest.raises(ValueError, match="déjà désactivée"):
+        service.deactivate_organization(organizations[2].id)
