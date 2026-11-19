@@ -30,3 +30,13 @@ SessionLocal = sessionmaker(
 # Classe de base de tous nos modèles
 class Base(DeclarativeBase):
     pass
+
+
+# Fournir une session SQLAlchemy aux Controllers FastAPI
+def get_db():
+    db = SessionLocal()
+
+    try:
+        yield db
+    finally:
+        db.close()
