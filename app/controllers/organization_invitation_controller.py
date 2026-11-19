@@ -201,7 +201,6 @@ def revoke_invitation(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
         )
-        
 
 @router.post(
     "/organizations/{organization_id}/invitations/{invitation_id}/resend",

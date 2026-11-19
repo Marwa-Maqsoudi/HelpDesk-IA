@@ -3,7 +3,7 @@ import os
 import smtplib    #Bibliothèque Python permettant d'envoyer des emails via SMTP
 
 #EmailMessage: Construit un email avec expéditeur, destinataire, sujet et contenu
-from email.message import EmailMessage   
+from email.message import EmailMessage
 from dotenv import load_dotenv
 
 from urllib.parse import urlencode
@@ -48,7 +48,7 @@ class EmailService:
             #smtp.send_message():Transmet l'email au serveur SMTP
             smtp.send_message(message)
 
-    
+
     @staticmethod
     def send_invitation_email(
         to_email: str,  #adresse de la personne invitée
