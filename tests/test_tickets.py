@@ -13,6 +13,12 @@ from app.services.ticket_service import TicketService
 from app.models.user import User
 from app.models.organization_member import OrganizationMember
 
+from app.schemas.ticket import (
+    TicketCreate,
+    TicketAssign,
+    TicketUpdate,
+    TicketStatusUpdate,
+)
 
 @pytest.fixture
 def db():
@@ -289,3 +295,57 @@ def test_refuser_affectation_membership_inactif(
         )
 
     assert ticket.assigned_to is None
+
+
+def test_isolation_entre_organisations(db, ticket_a_affecter, organizations):
+    service, ticket, organization = ticket_a_affecter
+    autre_organisation = organizations[1]
+
+    # Une autre organisation ne peut pas lire ce ticket.
+    with pytest.raises(ValueError):
+        service.get_ticket(ticket.id, autre_organisation.id)
+
+    # Elle ne doit pas non plus le voir dans sa liste.
+    tickets = service.get_tickets(autre_organisation.id)
+    assert tickets == []
+
+    # Elle ne peut pas supprimer le ticket.
+    with pytest.raises(ValueError):
+        service.delete_ticket(ticket.id, autre_organisation.id)
+
+    assert ticket.is_deleted is False
+
+
+def test_modifier_ticket(db, ticket_a_affecter):
+    service, ticket, organization = ticket_a_affecter
+
+    updated = service.update_ticket(
+        ticket.id,
+        organization.id,
+        TicketUpdate(subject="Nouveau sujet"),
+    )
+
+    assert updated.subject == "Nouveau sujet"
+    assert updated.organization_id == organization.id
+
+
+def test_changer_statut_ticket(db, ticket_a_affecter):
+    service, ticket, organization = ticket_a_affecter
+
+    resolved = service.update_ticket_status(
+        ticket.id,
+        organization.id,
+        TicketStatusUpdate(status="resolved"),
+    )
+
+    assert resolved.status == "resolved"
+    assert resolved.resolved_at is not None
+
+    pending = service.update_ticket_status(
+        ticket.id,
+        organization.id,
+        TicketStatusUpdate(status="pending"),
+    )
+
+    assert pending.status == "pending"
+    assert pending.resolved_at is None

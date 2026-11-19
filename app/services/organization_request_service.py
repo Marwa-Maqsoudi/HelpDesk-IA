@@ -11,6 +11,7 @@ from app.models.organization_request import OrganizationRequest
 from app.repositories import organization_repository
 from app.repositories import organization_request_repository
 
+from app.models.user import User
 
 # Transformer le nom d'une organisation en slug utilisable dans une URL.
 def make_slug(value: str) -> str:
@@ -34,6 +35,15 @@ class OrganizationRequestService:
         }
 
         data["email"] = data["email"].lower()
+
+        # Vérifier que le demandeur existe et que son compte est actif.
+        user = self.db.get(User, requested_by)
+
+        if user is None:
+            raise ValueError("Utilisateur introuvable.")
+
+        if not user.is_active:
+            raise ValueError("Le compte de cet utilisateur est inactif.")
 
         # Refuser les champs textuels vides.
         for field in ("name", "email", "organization_type", "description"):

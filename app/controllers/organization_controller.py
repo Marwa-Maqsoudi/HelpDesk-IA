@@ -64,7 +64,24 @@ def update_organization(
         values = data.model_dump(exclude_unset=True)
         # Demander au Service de modifier l'organisation
         return service.update_organization(organization_id, values)
-    
+
+    except ValueError as error:
+        if str(error) == "Organisation introuvable.":
+            raise HTTPException(status_code=404, detail=str(error))
+
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+# PATCH /organizations/{organization_id}/deactivate
+# Désactiver une organisation
+@router.patch("/{organization_id}/deactivate", response_model=OrganizationResponse)
+def deactivate_organization(
+    organization_id: int,
+    service: OrganizationService = Depends(get_organization_service),
+):
+    try:
+        return service.deactivate_organization(organization_id)
+
     except ValueError as error:
         if str(error) == "Organisation introuvable.":
             raise HTTPException(status_code=404, detail=str(error))

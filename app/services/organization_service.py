@@ -78,4 +78,30 @@ class OrganizationService:
             raise
     # Récupérer toutes les organisations
     def get_all_organizations(self):
-        return organization_repository.get_all(self.db)   
+        return organization_repository.get_all(self.db)
+
+
+    # Désactiver une organisation
+    def deactivate_organization(self, organization_id: int):
+        # Vérifier que l'organisation existe
+        organization = self.get_organization(organization_id)
+
+        # Vérifier qu'elle est déjà active
+        if not organization.is_active:
+            raise ValueError("Cette organisation est déjà désactivée.")
+
+        try:
+            organization_repository.update(
+                self.db,
+                organization,
+                {"is_active": False},
+            )
+
+            self.db.commit()
+            self.db.refresh(organization)
+
+            return organization
+
+        except Exception:
+            self.db.rollback()
+            raise
