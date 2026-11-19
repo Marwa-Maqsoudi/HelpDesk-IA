@@ -1,6 +1,7 @@
 
 from datetime import datetime
 
+
 from sqlalchemy import (
     String,
     Boolean,
@@ -8,6 +9,8 @@ from sqlalchemy import (
     ForeignKey,
     UniqueConstraint,
     CheckConstraint,
+    Index,
+    text,
     func
 )
 
@@ -26,21 +29,33 @@ class OrganizationMember(Base):
 
     # Contraintes
     __table_args__ = (
+        # Un utilisateur ne peut avoir qu'une adhésion
+        # par organisation.
         UniqueConstraint(
             "user_id",
             "organization_id",
             name="uq_user_organization"
         ),
+
+        # Limiter les rôles autorisés.
         CheckConstraint(
             "role IN ('owner', 'admin', 'member')",
             name="ck_organization_member_role"
         ),
+
+        # Au maximum un Owner par organisation.
+        Index(
+            "uq_one_owner_per_organization",
+            "organization_id",
+            unique=True,
+            postgresql_where=text("role = 'owner'")
+        ),
     )
+
 
     # Identification
     id: Mapped[int] = mapped_column(
-        primary_key=True,
-        index=True
+        primary_key=True
     )
 
     # Clés étrangères
@@ -72,6 +87,7 @@ class OrganizationMember(Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=True,
+        server_default=text("true"),  #server_default:Donne automatiquement True à is_active côté PostgreSQL
         nullable=False
     )
 
