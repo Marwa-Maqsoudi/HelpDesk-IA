@@ -10,19 +10,46 @@ from app.schemas.user import (
 )
 from app.services.user_service import UserService
 
+from fastapi.security import OAuth2PasswordBearer
+from app.core.security import decode_access_token
+
 router = APIRouter(
     prefix="/users",
     tags=["Users"]
 )
 
 
+# Récupérer le token JWT depuis Authorization: Bearer ...
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
 # Get authenticated user
-# This dependency will be connected to AuthService/JWT
-def get_current_user() -> User:
-    raise HTTPException(
+def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db)
+) -> User:
+    """Retourne l'utilisateur authentifié à partir de son JWT."""
+
+    credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Authentication required"
+        detail="Invalid or expired authentication token",
+        headers={"WWW-Authenticate": "Bearer"}
     )
+
+    # 1. Vérifier le token et récupérer l'identifiant
+    try:
+        user_id = decode_access_token(token)
+    except ValueError:
+        raise credentials_exception
+
+    # 2. Chercher l'utilisateur dans PostgreSQL
+    user = db.get(User, user_id)
+
+    # 3. Vérifier qu'il existe et que son compte est actif
+    if user is None or not user.is_active:
+        raise credentials_exception
+
+    # 4. Retourner l'utilisateur authentifié
+    return user
 
 
 # Create User
