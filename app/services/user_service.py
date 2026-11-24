@@ -1,13 +1,19 @@
+
 import hashlib
 import hmac
-import secrets
+
 from sqlalchemy.orm import Session
+
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import (
     UserCreate,
     UserUpdate,
     UserPasswordChange
+)
+from app.core.security import (
+    hash_password as argon2_hash_password,
+    verify_password as argon2_verify_password
 )
 
 
@@ -20,35 +26,41 @@ class UserService:
     # Password Security
     @staticmethod
     def hash_password(password: str) -> str:
-        salt = secrets.token_hex(16)
-
-        password_hash = hashlib.pbkdf2_hmac(
-            "sha256",
-            password.encode("utf-8"),
-            salt.encode("utf-8"),
-            600_000
-        ).hex()
-
-        return f"{salt}${password_hash}"
+        return argon2_hash_password(password)
 
     @staticmethod
     def verify_password(password: str, stored_hash: str) -> bool:
+
+        if not stored_hash:
+            return False
+
+        # Vérifier les anciens mots de passe PBKDF2
+        if not stored_hash.startswith("$argon2"):
+            try:
+                salt, expected_hash = stored_hash.split("$", 1)
+
+                password_hash = hashlib.pbkdf2_hmac(
+                    "sha256",
+                    password.encode("utf-8"),
+                    salt.encode("utf-8"),
+                    600_000
+                ).hex()
+
+                return hmac.compare_digest(
+                    password_hash,
+                    expected_hash
+                )
+
+            except ValueError:
+                return False
+
+        # Vérifier les nouveaux mots de passe Argon2
         try:
-            salt, expected_hash = stored_hash.split("$", 1)
-
-            password_hash = hashlib.pbkdf2_hmac(
-                "sha256",
-                password.encode("utf-8"),
-                salt.encode("utf-8"),
-                600_000
-            ).hex()
-
-            return hmac.compare_digest(
-                password_hash,
-                expected_hash
+            return argon2_verify_password(
+                password,
+                stored_hash
             )
-
-        except ValueError:
+        except Exception:
             return False
 
     # Create User

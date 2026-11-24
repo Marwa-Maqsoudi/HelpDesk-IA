@@ -11,6 +11,7 @@ from app.controllers.organization_invitation_controller import router as organiz
 from app.controllers.organization_member_controller import router as organization_members_router
 
 from app.controllers.user_controller import router as users_router
+from app.controllers.auth_controller import router as auth_router
 
 app = FastAPI(
     title="HelpDesk IA",
@@ -36,6 +37,9 @@ app.include_router(organization_members_router)
 
 # ROUTER : USERS
 app.include_router(users_router)
+
+# ROUTER : AUTHENTICATION
+app.include_router(auth_router)
 
 
 @app.get("/")
