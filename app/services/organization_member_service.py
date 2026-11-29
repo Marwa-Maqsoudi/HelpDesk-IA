@@ -185,6 +185,11 @@ class OrganizationMemberService:
         target_user_id: int
     ) -> OrganizationMember:
 
+        organization = db.get(Organization, organization_id)
+
+        if not organization or not organization.is_active:
+            raise ValueError("Organisation introuvable ou inactive.")
+
         membership = (
             OrganizationMemberRepository
             .get_by_user_and_organization(

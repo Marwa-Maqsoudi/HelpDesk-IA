@@ -1,17 +1,191 @@
 
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.main import app
-from app.database import get_db
+from app.database import Base, get_db
 from app.controllers.user_controller import get_current_user
+from app.models.organization import Organization
+from app.models.organization_member import OrganizationMember
+from app.models.user import User
 from app.services.organization_member_service import (
     OrganizationMemberService,
 )
 
 
 client = TestClient(app)
+
+
+@pytest.fixture
+def membership_routes_client():
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSessionLocal = sessionmaker(
+        bind=engine,
+        autoflush=False,
+        autocommit=False,
+        expire_on_commit=False,
+    )
+
+    override_keys = (get_db, get_current_user)
+    missing_override = object()
+    previous_overrides = {
+        key: app.dependency_overrides.get(key, missing_override)
+        for key in override_keys
+    }
+    setup_db = None
+    metadata_created = False
+
+    try:
+        metadata_created = True
+        Base.metadata.create_all(bind=engine)
+        # SQLite ignores the PostgreSQL partial-index predicate from the model.
+        # Recreate that index with its intended Owner-only condition for tests.
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "DROP INDEX uq_one_owner_per_organization"
+            )
+            connection.exec_driver_sql(
+                "CREATE UNIQUE INDEX uq_one_owner_per_organization "
+                "ON organization_members (organization_id) WHERE role = 'owner'"
+            )
+        setup_db = TestingSessionLocal()
+
+        active_organization = Organization(
+            name="Active test organization",
+            email="active-org@example.com",
+            slug="active-test-organization",
+            organization_type="Company",
+            description="Active organization for route tests",
+            is_active=True,
+        )
+        inactive_organization = Organization(
+            name="Inactive test organization",
+            email="inactive-org@example.com",
+            slug="inactive-test-organization",
+            organization_type="Company",
+            description="Inactive organization for route tests",
+            is_active=False,
+        )
+        requester = User(
+            full_name="Membership Requester",
+            email="membership-requester@example.com",
+            password_hash="test-hash",
+            is_active=True,
+            is_platform_admin=False,
+        )
+        target_user = User(
+            full_name="Membership Target",
+            email="membership-target@example.com",
+            password_hash="test-hash",
+            is_active=True,
+            is_platform_admin=False,
+        )
+        outsider = User(
+            full_name="Organization Outsider",
+            email="organization-outsider@example.com",
+            password_hash="test-hash",
+            is_active=True,
+            is_platform_admin=False,
+        )
+
+        setup_db.add_all(
+            [
+                active_organization,
+                inactive_organization,
+                requester,
+                target_user,
+                outsider,
+            ]
+        )
+        setup_db.commit()
+
+        setup_db.add_all(
+            [
+                OrganizationMember(
+                    user_id=requester.id,
+                    organization_id=active_organization.id,
+                    role="member",
+                    is_active=True,
+                ),
+                OrganizationMember(
+                    user_id=target_user.id,
+                    organization_id=active_organization.id,
+                    role="member",
+                    is_active=True,
+                ),
+                OrganizationMember(
+                    user_id=requester.id,
+                    organization_id=inactive_organization.id,
+                    role="member",
+                    is_active=True,
+                ),
+                OrganizationMember(
+                    user_id=target_user.id,
+                    organization_id=inactive_organization.id,
+                    role="member",
+                    is_active=True,
+                ),
+            ]
+        )
+        setup_db.commit()
+
+        requester_id = requester.id
+        target_user_id = target_user.id
+        outsider_id = outsider.id
+        active_organization_id = active_organization.id
+        inactive_organization_id = inactive_organization.id
+
+        def override_get_db():
+            db = TestingSessionLocal()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        def override_current_user():
+            return requester
+
+        app.dependency_overrides[get_db] = override_get_db
+        app.dependency_overrides[get_current_user] = override_current_user
+
+        setup_db.close()
+        setup_db = None
+
+        with TestClient(app) as test_client:
+            yield (
+                test_client,
+                requester_id,
+                target_user_id,
+                outsider_id,
+                active_organization_id,
+                inactive_organization_id,
+            )
+    finally:
+        try:
+            for key, previous_override in previous_overrides.items():
+                if previous_override is missing_override:
+                    app.dependency_overrides.pop(key, None)
+                else:
+                    app.dependency_overrides[key] = previous_override
+        finally:
+            try:
+                if setup_db is not None:
+                    setup_db.close()
+            finally:
+                try:
+                    if metadata_created:
+                        Base.metadata.drop_all(bind=engine)
+                finally:
+                    engine.dispose()
 
 
 # ---------------------------------------------------------
@@ -509,3 +683,66 @@ def test_transfer_ownership_permission_denied():
 
     finally:
         app.dependency_overrides.clear()
+
+
+# ---------------------------------------------------------
+# 15. Consulter une adhésion avec le service réel et une base isolée
+# ---------------------------------------------------------
+def test_get_membership_in_active_organization(membership_routes_client):
+    (
+        test_client,
+        requester_id,
+        target_user_id,
+        _outsider_id,
+        organization_id,
+        _inactive_organization_id,
+    ) = membership_routes_client
+
+    response = test_client.get(
+        f"/organizations/{organization_id}/members/{target_user_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["user_id"] == target_user_id
+    assert response.json()["organization_id"] == organization_id
+
+
+def test_get_membership_in_inactive_organization_returns_404(
+    membership_routes_client,
+):
+    (
+        test_client,
+        _requester_id,
+        target_user_id,
+        _outsider_id,
+        _organization_id,
+        inactive_organization_id,
+    ) = membership_routes_client
+
+    response = test_client.get(
+        f"/organizations/{inactive_organization_id}/members/{target_user_id}"
+    )
+
+    assert response.status_code == 404
+
+
+def test_get_membership_without_active_requester_membership_returns_403(
+    membership_routes_client,
+):
+    (
+        test_client,
+        _requester_id,
+        target_user_id,
+        outsider_id,
+        organization_id,
+        _inactive_organization_id,
+    ) = membership_routes_client
+    app.dependency_overrides[get_current_user] = lambda: type(
+        "FakeUser", (), {"id": outsider_id}
+    )()
+
+    response = test_client.get(
+        f"/organizations/{organization_id}/members/{target_user_id}"
+    )
+
+    assert response.status_code == 403
