@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
+from app.controllers.user_controller import get_current_user
+from app.models.user import User
 from app.schemas.organization_request import (
     OrganizationRequestCreate,
     OrganizationRequestReject,
@@ -27,46 +29,53 @@ def get_request_service(db: Session = Depends(get_db)):
     return OrganizationRequestService(db)
 
 
-# TEMPORAIRE : requested_by viendra du compte connecté après l'authentification
 # Route de création d'une demande
 @router.post("/", response_model=OrganizationRequestResponse, status_code=201)
 def create_organization_request(
     data: OrganizationRequestCreate,
-    requested_by: int,
+    current_user: User = Depends(get_current_user),
     service: OrganizationRequestService = Depends(get_request_service),
 ):
     try:
-        return service.create_request(data.model_dump(), requested_by)
+        return service.create_request(data.model_dump(), current_user.id)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
 # Récupérer les demandes d'un utilisateur
 @router.get("/mine", response_model=list[OrganizationRequestResponse])
 def list_my_requests(
-    user_id: int,
+    current_user: User = Depends(get_current_user),
     service: OrganizationRequestService = Depends(get_request_service),
 ):
-    # TEMPORAIRE : user_id viendra du compte connecté après l'authentification.
-    return service.list_user_requests(user_id)
+    return service.list_user_requests(current_user.id)
+
+
+def require_platform_admin(current_user: User) -> None:
+    if not current_user.is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform Admin access required.",
+        )
 
 # Récupérer les demandes en attente 
 @router.get("/pending", response_model=list[OrganizationRequestResponse])
 def list_pending_requests(
+    current_user: User = Depends(get_current_user),
     service: OrganizationRequestService = Depends(get_request_service),
 ):
-    # À protéger par le rôle Platform Admin lorsque l'authentification sera prête.
+    require_platform_admin(current_user)
     return service.list_pending_requests()
 
 # Approuver une demande
 @router.post("/{request_id}/approve", response_model=OrganizationRequestResponse)
 def approve_request(
     request_id: int,
-    platform_admin_id: int,
+    current_user: User = Depends(get_current_user),
     service: OrganizationRequestService = Depends(get_request_service),
 ):
-    # TEMPORAIRE : vérifier le rôle Platform Admin après le travail sur User.
+    require_platform_admin(current_user)
     try:
-        return service.approve_request(request_id, platform_admin_id)
+        return service.approve_request(request_id, current_user.id)
     except ValueError as error:
         if str(error) == "Demande introuvable.":
             raise HTTPException(status_code=404, detail=str(error))
@@ -77,14 +86,14 @@ def approve_request(
 @router.post("/{request_id}/reject", response_model=OrganizationRequestResponse)
 def reject_request(
     request_id: int,
-    platform_admin_id: int,
     data: OrganizationRequestReject,
+    current_user: User = Depends(get_current_user),
     service: OrganizationRequestService = Depends(get_request_service),
 ):
-    # TEMPORAIRE : vérifier le rôle Platform Admin après le travail sur User.
+    require_platform_admin(current_user)
     try:
         return service.reject_request(
-            request_id, platform_admin_id, data.rejection_reason
+            request_id, current_user.id, data.rejection_reason
         )
     except ValueError as error:
         if str(error) == "Demande introuvable.":
