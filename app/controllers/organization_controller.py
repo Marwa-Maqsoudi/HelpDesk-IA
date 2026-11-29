@@ -1,20 +1,27 @@
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
+from app.models.user import User
+from app.models.organization import Organization
+from app.models.organization_member import OrganizationMember
+from app.controllers.user_controller import get_current_user
 from app.schemas.organization import OrganizationResponse, OrganizationUpdate
 from app.services.organization_service import OrganizationService
+
 
 # Création du groupe de routes des organisations
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
+
 # Fournir une session de base de données à chaque requête
 def get_db():
-    db = SessionLocal() # crée une nouvelle session SQLAlchemy
+    db = SessionLocal()
     try:
-        yield db # yield transmet la session à FastAPI
+        yield db
     finally:
-        db.close()  # Fermer la session à la fin de la requête
+        db.close()
 
 
 # Créer le Service en lui transmettant la session DB
@@ -22,47 +29,113 @@ def get_organization_service(db: Session = Depends(get_db)):
     return OrganizationService(db)
 
 
+# Vérifier si un utilisateur possède une adhésion active
+# dans une organisation donnée
+def get_active_membership(db: Session, user_id: int, organization_id: int):
+    return db.query(OrganizationMember).filter(
+        OrganizationMember.user_id == user_id,
+        OrganizationMember.organization_id == organization_id,
+        OrganizationMember.is_active.is_(True)
+    ).first()
+
+
 # GET /organizations/
-# Récupérer la liste des organisations actives
+# Récupérer les organisations accessibles par l'utilisateur connecté
 @router.get("/", response_model=list[OrganizationResponse])
 def list_organizations(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=100),
-    service: OrganizationService = Depends(get_organization_service),
+    db: Session = Depends(get_db),
+    actor: User = Depends(get_current_user),
 ):
-    try:
-        # Appeler le Service
-        return service.list_active_organizations(skip, limit)
-    except ValueError as error:
-        # Transformer l'erreur en réponse HTTP 400
-        raise HTTPException(status_code=400, detail=str(error))
+    # Le Platform Admin peut consulter toutes les organisations actives
+    if actor.is_platform_admin:
+        return (
+            db.query(Organization)
+            .filter(Organization.is_active.is_(True))
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
+
+    # Un utilisateur normal consulte uniquement ses organisations
+    return (
+        db.query(Organization)
+        .join(
+            OrganizationMember,
+            OrganizationMember.organization_id == Organization.id
+        )
+        .filter(
+            OrganizationMember.user_id == actor.id,
+            OrganizationMember.is_active.is_(True),
+            Organization.is_active.is_(True)
+        )
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 
 # GET /organizations/{organization_id}
-# Récupérer une organisation par son ID
+# Consulter une organisation si l'utilisateur y appartient
 @router.get("/{organization_id}", response_model=OrganizationResponse)
 def get_organization(
     organization_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(get_current_user),
     service: OrganizationService = Depends(get_organization_service),
 ):
     try:
-        return service.get_organization(organization_id)
+        organization = service.get_organization(organization_id)
+
+        if not organization.is_active:
+            raise HTTPException(status_code=404, detail="Organisation introuvable.")
+
+        # Vérifier l'adhésion sauf pour le Platform Admin
+        if not actor.is_platform_admin:
+            membership = get_active_membership(db, actor.id, organization_id)
+
+            if not membership:
+                raise HTTPException(status_code=403, detail="Accès refusé.")
+
+        return organization
+
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
 
 # PATCH /organizations/{organization_id}
-# Modifier une organisation
+# Modifier une organisation : Owner uniquement
 @router.patch("/{organization_id}", response_model=OrganizationResponse)
 def update_organization(
     organization_id: int,
     data: OrganizationUpdate,
+    db: Session = Depends(get_db),
+    actor: User = Depends(get_current_user),
     service: OrganizationService = Depends(get_organization_service),
 ):
+    # Vérifier que l'utilisateur est Owner de cette organisation
+    membership = get_active_membership(db, actor.id, organization_id)
+
+    if not membership or membership.role != "owner":
+        raise HTTPException(
+            status_code=403,
+            detail="Seul l'Owner peut modifier cette organisation."
+        )
+
     try:
-        # Récupérer uniquement les champs envoyés par le client
+        organization = service.get_organization(organization_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+    if not organization.is_active:
+        raise HTTPException(
+            status_code=403,
+            detail="Une organisation inactive ne peut pas être modifiée."
+        )
+
+    try:
         values = data.model_dump(exclude_unset=True)
-        # Demander au Service de modifier l'organisation
         return service.update_organization(organization_id, values)
 
     except ValueError as error:
@@ -73,12 +146,24 @@ def update_organization(
 
 
 # PATCH /organizations/{organization_id}/deactivate
-# Désactiver une organisation
+# Désactiver une organisation : Owner ou Platform Admin
 @router.patch("/{organization_id}/deactivate", response_model=OrganizationResponse)
 def deactivate_organization(
     organization_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(get_current_user),
     service: OrganizationService = Depends(get_organization_service),
 ):
+    # Vérifier les droits sauf pour le Platform Admin
+    if not actor.is_platform_admin:
+        membership = get_active_membership(db, actor.id, organization_id)
+
+        if not membership or membership.role != "owner":
+            raise HTTPException(
+                status_code=403,
+                detail="Seul l'Owner ou le Platform Admin peut désactiver cette organisation."
+            )
+
     try:
         return service.deactivate_organization(organization_id)
 
