@@ -3,6 +3,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
+from app.controllers.user_controller import get_current_user
+from app.models.organization import Organization
+from app.models.organization_member import OrganizationMember
+from app.models.user import User
 from app.services.ticket_service import TicketService
 
 from app.schemas.ticket import (
@@ -45,6 +49,42 @@ def get_ticket_service(
     return TicketService(db)
 
 
+def require_active_membership(
+    db: Session,
+    current_user: User,
+    organization_id: int,
+    allowed_roles: set[str] | None = None,
+) -> OrganizationMember:
+    organization = db.get(Organization, organization_id)
+    if organization is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organisation introuvable.",
+        )
+    if not organization.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cette organisation est inactive.",
+        )
+
+    membership = db.query(OrganizationMember).filter(
+        OrganizationMember.user_id == current_user.id,
+        OrganizationMember.organization_id == organization_id,
+        OrganizationMember.is_active.is_(True),
+    ).first()
+    if membership is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Une adhésion active à cette organisation est requise.",
+        )
+    if allowed_roles is not None and membership.role not in allowed_roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Votre rôle ne permet pas cette opération.",
+        )
+    return membership
+
+
 # ==========================================
 # CREATE : CREER UN TICKET
 # ==========================================
@@ -85,8 +125,11 @@ def get_deleted_tickets(
     organization_id: int = Query(gt=0),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
+    require_active_membership(db, current_user, organization_id)
 
     return service.get_deleted_tickets(
         organization_id,
@@ -120,8 +163,11 @@ def get_tickets(
     search: str | None = None,
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
+    require_active_membership(db, current_user, organization_id)
 
     return service.get_tickets(
         organization_id=organization_id,
@@ -148,8 +194,11 @@ def get_tickets(
 def get_ticket(
     ticket_id: int,
     organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
+    require_active_membership(db, current_user, organization_id)
 
     try:
         return service.get_ticket(
@@ -176,8 +225,11 @@ def update_ticket(
     ticket_id: int,
     data: TicketUpdate,
     organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
+    require_active_membership(db, current_user, organization_id, {"member"})
 
     try:
         return service.update_ticket(
@@ -205,8 +257,11 @@ def update_ticket_status(
     ticket_id: int,
     data: TicketStatusUpdate,
     organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
+    require_active_membership(db, current_user, organization_id, {"member"})
 
     try:
         return service.update_ticket_status(
@@ -234,8 +289,24 @@ def assign_ticket(
     ticket_id: int,
     data: TicketAssign,
     organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
+    require_active_membership(
+        db, current_user, organization_id, {"owner", "admin"}
+    )
+    assignee_membership = db.query(OrganizationMember).filter(
+        OrganizationMember.user_id == data.assigned_to,
+        OrganizationMember.organization_id == organization_id,
+        OrganizationMember.is_active.is_(True),
+        OrganizationMember.role == "member",
+    ).first()
+    if assignee_membership is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Le destinataire doit être un Member actif de cette organisation.",
+        )
 
     try:
         return service.assign_ticket(
@@ -263,8 +334,11 @@ def update_final_response(
     ticket_id: int,
     data: TicketFinalResponseUpdate,
     organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
+    require_active_membership(db, current_user, organization_id, {"member"})
 
     try:
         return service.update_final_response(
@@ -291,10 +365,21 @@ def update_final_response(
 def delete_ticket(
     ticket_id: int,
     organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
+    require_active_membership(
+        db, current_user, organization_id, {"owner", "admin"}
+    )
 
     try:
+        ticket = service.get_ticket(ticket_id, organization_id)
+        if ticket.status != "closed":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Seul un ticket au statut closed peut être archivé.",
+            )
         return service.delete_ticket(
             ticket_id,
             organization_id
@@ -318,8 +403,13 @@ def delete_ticket(
 def restore_ticket(
     ticket_id: int,
     organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
+    require_active_membership(
+        db, current_user, organization_id, {"owner", "admin"}
+    )
 
     try:
         return service.restore_ticket(
