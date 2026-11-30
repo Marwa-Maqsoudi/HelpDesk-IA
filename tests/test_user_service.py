@@ -1,9 +1,41 @@
 
 from unittest.mock import MagicMock
+from datetime import datetime, timedelta, timezone
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from app.database import Base
 from app.models.user import User
+from app.models.organization import Organization
+from app.models.organization_member import OrganizationMember
+from app.models.organization_invitation import OrganizationInvitation
 from app.schemas.user import UserCreate, UserUpdate, UserPasswordChange
 from app.services.user_service import UserService
+from app.services.organization_invitation_service import OrganizationInvitationService
+
+
+@pytest.fixture
+def cascade_db():
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    # This index is partial on PostgreSQL; SQLite cannot represent its
+    # PostgreSQL-only predicate and would otherwise make organization_id
+    # globally unique in these isolated service tests.
+    with engine.begin() as connection:
+        connection.execute(text("DROP INDEX IF EXISTS uq_one_owner_per_organization"))
+    session = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    try:
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
 
 
 # =========================
@@ -440,6 +472,7 @@ def test_deactivate_user():
     db = MagicMock()
     service = UserService(db)
     service.user_repository = MagicMock()
+    db.execute.return_value.scalars.return_value.all.return_value = []
 
     user = User(
         id=1,
@@ -486,6 +519,7 @@ def test_deactivate_user_by_admin():
     db = MagicMock()
     service = UserService(db)
     service.user_repository = MagicMock()
+    db.execute.return_value.scalars.return_value.all.return_value = []
 
     admin = User(
         id=1,
@@ -513,6 +547,153 @@ def test_deactivate_user_by_admin():
     service.user_repository.deactivate.assert_called_once_with(user)
     db.commit.assert_called_once()
     db.refresh.assert_called_once_with(user)
+
+
+def _create_deactivation_fixture(db_session, suffix):
+    owner = User(
+        full_name="Owner", email=f"owner-{suffix}@example.com",
+        password_hash="hash",
+    )
+    member = User(
+        full_name="Member", email=f"member-{suffix}@example.com",
+        password_hash="hash",
+    )
+    admin = User(
+        full_name="Admin", email=f"admin-{suffix}@example.com",
+        password_hash="hash",
+    )
+    organizations = [
+        Organization(
+            name=f"Org {suffix} {i}", email=f"org-{suffix}-{i}@example.com",
+            slug=f"org-{suffix}-{i}", organization_type="Enterprise",
+            description="Test organization",
+        )
+        for i in range(3)
+    ]
+    db_session.add_all([owner, member, admin, *organizations])
+    db_session.flush()
+
+    memberships = [
+        OrganizationMember(user_id=owner.id, organization_id=organizations[0].id, role="owner"),
+        OrganizationMember(user_id=member.id, organization_id=organizations[0].id, role="member"),
+        OrganizationMember(user_id=admin.id, organization_id=organizations[0].id, role="admin"),
+        OrganizationMember(user_id=owner.id, organization_id=organizations[1].id, role="owner"),
+        OrganizationMember(user_id=owner.id, organization_id=organizations[2].id, role="member"),
+        OrganizationMember(user_id=member.id, organization_id=organizations[2].id, role="member"),
+    ]
+    db_session.add_all(memberships)
+    db_session.flush()
+    db_session.commit()
+    return owner, member, admin, organizations, memberships
+
+
+def test_owner_self_deactivation_cascades_to_all_owned_organizations(cascade_db):
+    owner, member, admin, organizations, memberships = _create_deactivation_fixture(cascade_db, "self")
+
+    UserService(cascade_db).deactivate_user(owner.id, owner)
+
+    assert owner.is_active is False
+    assert organizations[0].is_active is False
+    assert organizations[1].is_active is False
+    assert organizations[2].is_active is True
+    assert all(not m.is_active for m in memberships[:4])
+    assert memberships[4].is_active is True
+    assert memberships[5].is_active is True
+    assert member.is_active is True
+    assert admin.is_active is True
+
+
+def test_platform_admin_deactivating_owner_applies_same_cascade(cascade_db):
+    owner, member, admin, organizations, memberships = _create_deactivation_fixture(cascade_db, "platform")
+    platform_admin = User(
+        full_name="Platform Admin", email="platform-admin@example.com",
+        password_hash="hash", is_platform_admin=True,
+    )
+    cascade_db.add(platform_admin)
+    cascade_db.flush()
+
+    UserService(cascade_db).deactivate_user(owner.id, platform_admin)
+
+    assert owner.is_active is False
+    assert [org.is_active for org in organizations] == [False, False, True]
+    assert all(not m.is_active for m in memberships[:4])
+    assert memberships[4].is_active is True
+    assert memberships[5].is_active is True
+    assert member.is_active is True
+    assert admin.is_active is True
+
+
+@pytest.mark.parametrize("role", ["member", "admin"])
+def test_deactivating_non_owner_does_not_deactivate_organization(cascade_db, role):
+    owner, member, admin, organizations, memberships = _create_deactivation_fixture(cascade_db, f"role-{role}")
+    target = member if role == "member" else admin
+    service = UserService(cascade_db)
+
+    service.deactivate_user(target.id, target)
+
+    assert target.is_active is False
+    assert organizations[0].is_active is True
+    assert organizations[1].is_active is True
+    assert memberships[0].is_active is True
+    assert memberships[1 if role == "member" else 2].is_active is True
+    assert owner.is_active is True
+
+
+def test_owner_reactivation_does_not_reactivate_organizations_or_memberships(cascade_db):
+    owner, member, admin, organizations, memberships = _create_deactivation_fixture(cascade_db, "reactivate")
+    service = UserService(cascade_db)
+    platform_admin = User(
+        full_name="Platform Admin", email="reactivation-admin@example.com",
+        password_hash="hash", is_platform_admin=True,
+    )
+    cascade_db.add(platform_admin)
+    cascade_db.flush()
+
+    service.deactivate_user(owner.id, owner)
+    service.activate_user(owner.id, platform_admin)
+
+    assert owner.is_active is True
+    assert [org.is_active for org in organizations] == [False, False, True]
+    assert all(not m.is_active for m in memberships[:4])
+    assert memberships[4].is_active is True
+    assert memberships[5].is_active is True
+
+
+def test_owner_deactivation_rolls_back_every_change_on_error(cascade_db):
+    owner, member, admin, organizations, memberships = _create_deactivation_fixture(cascade_db, "rollback")
+    service = UserService(cascade_db)
+    service.user_repository.deactivate = MagicMock(side_effect=RuntimeError("write failed"))
+
+    with pytest.raises(RuntimeError, match="write failed"):
+        service.deactivate_user(owner.id, owner)
+
+    cascade_db.expire_all()
+    assert cascade_db.get(User, owner.id).is_active is True
+    assert all(cascade_db.get(Organization, org.id).is_active for org in organizations)
+    assert all(cascade_db.get(OrganizationMember, m.id).is_active for m in memberships)
+
+
+def test_owner_deactivation_keeps_pending_invitations_and_blocks_new_ones(cascade_db):
+    owner, _, _, organizations, _ = _create_deactivation_fixture(cascade_db, "invite")
+    invitation = OrganizationInvitation(
+        organization_id=organizations[0].id,
+        email="invited@example.com",
+        token_hash="stored-hash",
+        role="member",
+        status="pending",
+        invited_by=owner.id,
+        expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+    )
+    cascade_db.add(invitation)
+    cascade_db.commit()
+
+    UserService(cascade_db).deactivate_user(owner.id, owner)
+
+    assert cascade_db.get(OrganizationInvitation, invitation.id).status == "pending"
+    with pytest.raises(ValueError, match="inactive"):
+        OrganizationInvitationService.create_invitation(
+            cascade_db, owner.id, organizations[0].id, "new@example.com"
+        )
 
 
 def test_deactivate_user_permission_denied():

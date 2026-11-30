@@ -3,8 +3,11 @@ import hashlib
 import hmac
 
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from app.models.user import User
+from app.models.organization import Organization
+from app.models.organization_member import OrganizationMember
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import (
     UserCreate,
@@ -191,6 +194,40 @@ class UserService:
             raise ValueError("User account is already inactive")
 
         try:
+            # Find organizations currently owned by the target. Lock the
+            # organizations before their memberships, matching the lock order
+            # used by organization membership operations.
+            owner_memberships = self.db.execute(
+                select(OrganizationMember)
+                .where(
+                    OrganizationMember.user_id == user.id,
+                    OrganizationMember.role == "owner",
+                    OrganizationMember.is_active.is_(True),
+                )
+            ).scalars().all()
+            organization_ids = {
+                membership.organization_id for membership in owner_memberships
+            }
+
+            if organization_ids:
+                organizations = self.db.execute(
+                    select(Organization)
+                    .where(Organization.id.in_(organization_ids))
+                    .with_for_update()
+                ).scalars().all()
+
+                for organization in organizations:
+                    organization.is_active = False
+
+                memberships = self.db.execute(
+                    select(OrganizationMember)
+                    .where(OrganizationMember.organization_id.in_(organization_ids))
+                    .with_for_update()
+                ).scalars().all()
+
+                for membership in memberships:
+                    membership.is_active = False
+
             deactivated_user = self.user_repository.deactivate(user)
 
             self.db.commit()
