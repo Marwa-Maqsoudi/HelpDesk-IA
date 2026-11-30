@@ -232,6 +232,57 @@ def test_rejet_demande_sans_motif(db, user, platform_admin):
             "   ",
         )
 
+
+@pytest.mark.parametrize("operation", ["approve", "reject"])
+@pytest.mark.parametrize("actor_kind", ["non_admin", "missing", "inactive_admin"])
+def test_approbation_et_rejet_refusent_acteur_non_autorise(
+    db, user, operation, actor_kind
+):
+    service = OrganizationRequestService(db)
+    request = service.create_request(
+        {
+            "name": "Entreprise Test",
+            "email": f"{operation}-{actor_kind}@example.com",
+            "organization_type": "Entreprise",
+            "description": "Description de test suffisamment longue",
+        },
+        user.id,
+    )
+
+    if actor_kind == "non_admin":
+        actor_id = user.id
+    elif actor_kind == "missing":
+        actor_id = 99999
+    else:
+        inactive_admin = User(
+            full_name="Platform Admin Inactif",
+            email=f"inactive-admin-{operation}@example.com",
+            password_hash="hash_admin",
+            is_active=False,
+            is_platform_admin=True,
+        )
+        db.add(inactive_admin)
+        db.commit()
+        actor_id = inactive_admin.id
+
+    with pytest.raises(PermissionError, match="Platform Admin"):
+        if operation == "approve":
+            service.approve_request(request.id, actor_id)
+        else:
+            service.reject_request(
+                request.id, actor_id, "Motif de rejet de test"
+            )
+
+    db.refresh(request)
+    assert request.status == "pending"
+    assert request.rejection_reason is None
+    assert request.reviewed_by is None
+    assert request.reviewed_at is None
+    assert request.organization_id is None
+    assert db.query(Organization).count() == 0
+    assert db.query(OrganizationMember).count() == 0
+
+
 def test_refus_doublon_avec_espaces_multiples(db, user):
     service = OrganizationRequestService(db)
 

@@ -76,6 +76,8 @@ def approve_request(
     require_platform_admin(current_user)
     try:
         return service.approve_request(request_id, current_user.id)
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error))
     except ValueError as error:
         if str(error) == "Demande introuvable.":
             raise HTTPException(status_code=404, detail=str(error))
@@ -95,6 +97,8 @@ def reject_request(
         return service.reject_request(
             request_id, current_user.id, data.rejection_reason
         )
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error))
     except ValueError as error:
         if str(error) == "Demande introuvable.":
             raise HTTPException(status_code=404, detail=str(error))

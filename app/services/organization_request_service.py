@@ -25,6 +25,18 @@ class OrganizationRequestService:
     def __init__(self, db: Session):
         self.db = db
 
+    def _require_platform_admin(self, actor_id: int) -> User:
+        actor = self.db.get(User, actor_id)
+
+        if (
+            actor is None
+            or not actor.is_active
+            or not actor.is_platform_admin
+        ):
+            raise PermissionError("Platform Admin access required.")
+
+        return actor
+
     # Créer une demande d'organisation.
     def create_request(self, data: dict, requested_by: int):
 
@@ -92,6 +104,8 @@ class OrganizationRequestService:
     # Approuver une demande et créer l'organisation correspondante.
     def approve_request(self, request_id: int, platform_admin_id: int):
 
+        self._require_platform_admin(platform_admin_id)
+
         request = organization_request_repository.get_by_id(
             self.db, request_id
         )
@@ -155,6 +169,8 @@ class OrganizationRequestService:
     def reject_request(
         self, request_id: int, platform_admin_id: int, reason: str
     ):
+
+        self._require_platform_admin(platform_admin_id)
 
         request = organization_request_repository.get_by_id(
             self.db, request_id
