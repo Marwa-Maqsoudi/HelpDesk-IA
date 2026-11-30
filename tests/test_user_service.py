@@ -472,7 +472,6 @@ def test_deactivate_user():
     db = MagicMock()
     service = UserService(db)
     service.user_repository = MagicMock()
-    db.execute.return_value.scalars.return_value.all.return_value = []
 
     user = User(
         id=1,
@@ -483,6 +482,8 @@ def test_deactivate_user():
     )
 
     service.get_user_by_id = MagicMock(return_value=user)
+    db.scalars.return_value.all.return_value = []
+    db.execute.return_value.scalar_one_or_none.return_value = user
     service.user_repository.deactivate.return_value = user
 
     result = service.deactivate_user(1, user)
@@ -507,6 +508,8 @@ def test_deactivate_user_already_inactive():
     )
 
     service.get_user_by_id = MagicMock(return_value=user)
+    db.scalars.return_value.all.return_value = []
+    db.execute.return_value.scalar_one_or_none.return_value = user
 
     try:
         service.deactivate_user(1, user)
@@ -519,7 +522,6 @@ def test_deactivate_user_by_admin():
     db = MagicMock()
     service = UserService(db)
     service.user_repository = MagicMock()
-    db.execute.return_value.scalars.return_value.all.return_value = []
 
     admin = User(
         id=1,
@@ -538,6 +540,8 @@ def test_deactivate_user_by_admin():
     )
 
     service.get_user_by_id = MagicMock(return_value=user)
+    db.scalars.return_value.all.return_value = []
+    db.execute.return_value.scalar_one_or_none.return_value = user
     service.user_repository.deactivate.return_value = user
 
     result = service.deactivate_user(2, admin)
@@ -579,7 +583,7 @@ def _create_deactivation_fixture(db_session, suffix):
         OrganizationMember(user_id=admin.id, organization_id=organizations[0].id, role="admin"),
         OrganizationMember(user_id=owner.id, organization_id=organizations[1].id, role="owner"),
         OrganizationMember(user_id=owner.id, organization_id=organizations[2].id, role="member"),
-        OrganizationMember(user_id=member.id, organization_id=organizations[2].id, role="member"),
+        OrganizationMember(user_id=member.id, organization_id=organizations[2].id, role="admin"),
     ]
     db_session.add_all(memberships)
     db_session.flush()

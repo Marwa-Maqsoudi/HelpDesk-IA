@@ -118,6 +118,41 @@ def test_approbation_demande(db, user, platform_admin):
     assert membership is not None
     assert membership.role == "owner"
     assert membership.is_active is True
+    assert db.query(OrganizationMember).filter_by(
+        organization_id=organization.id,
+        role="member",
+        is_active=True,
+    ).count() == 0
+
+
+def test_approbation_compte_demandeur_inactif_rollbacke_organisation(
+    db, user, platform_admin
+):
+    service = OrganizationRequestService(db)
+    request = service.create_request(
+        {
+            "name": "Organisation Demandeur Inactif",
+            "email": "contact-inactif@example.com",
+            "organization_type": "Entreprise",
+            "description": "Description de test suffisamment longue.",
+        },
+        user.id,
+    )
+    user.is_active = False
+    db.commit()
+
+    with pytest.raises(ValueError, match="demandeur.*inactif"):
+        service.approve_request(request.id, platform_admin.id)
+
+    db.refresh(request)
+    assert request.status == "pending"
+    assert request.organization_id is None
+    assert db.query(Organization).filter_by(
+        slug="organisation-demandeur-inactif"
+    ).count() == 0
+    assert db.query(OrganizationMember).filter_by(
+        user_id=user.id
+    ).count() == 0
 
 
 def test_rejet_demande(db, user, platform_admin):

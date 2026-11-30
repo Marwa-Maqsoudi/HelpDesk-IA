@@ -65,7 +65,7 @@ def ticket_routes_client():
     memberships = [
         OrganizationMember(user_id=users[role].id, organization_id=organizations["alpha"].id,
                            role=role if role in {"owner", "admin", "member"} else "member",
-                           is_active=role != "inactive_membership")
+                           is_active=role not in {"inactive_membership", "inactive_account"})
         for role in users
         if role != "other_member"
     ]

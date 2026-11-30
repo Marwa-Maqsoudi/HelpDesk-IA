@@ -5,6 +5,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.organization import Organization
@@ -16,7 +17,9 @@ from app.repositories.organization_invitation_repository import (
     OrganizationInvitationRepository
 )
 from app.repositories.organization_member_repository import (
-    OrganizationMemberRepository
+    OrganizationMemberRepository,
+    get_active_members,
+    is_active_member_unique_violation,
 )
 
 
@@ -96,6 +99,13 @@ class OrganizationInvitationService:
                     "Seul l'Owner peut envoyer des invitations."
                 )
 
+            if role == "member" and get_active_members(
+                db, organization_id
+            ):
+                raise ValueError(
+                    "Cette organisation possède déjà un Member actif."
+                )
+
             # 6. Vérifier si l'adresse appartient déjà
             # à un utilisateur inscrit
             existing_user = db.scalar(
@@ -121,6 +131,20 @@ class OrganizationInvitationService:
             )
 
             now = datetime.now(timezone.utc)
+
+            if role == "member":
+                pending_member_invitation = db.scalar(
+                    select(OrganizationInvitation.id).where(
+                        OrganizationInvitation.organization_id == organization_id,
+                        OrganizationInvitation.role == "member",
+                        OrganizationInvitation.status == "pending",
+                        OrganizationInvitation.expires_at > now,
+                    )
+                )
+                if pending_member_invitation is not None:
+                    raise ValueError(
+                        "Une invitation Member est déjà en attente dans cette organisation."
+                    )
 
             if existing_invitation:
                 if existing_invitation.expires_at > now:
@@ -219,6 +243,7 @@ class OrganizationInvitationService:
                 select(Organization)
                 .where(Organization.id == organization_id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             ).scalar_one_or_none()
 
             if not organization or not organization.is_active:
@@ -257,8 +282,13 @@ class OrganizationInvitationService:
                 db.commit()
                 return None
 
-            # 6. Vérifier l'utilisateur connecté
-            current_user = db.get(User, current_user_id)
+            # 6. Lock and refresh the account before changing its membership.
+            current_user = db.execute(
+                select(User)
+                .where(User.id == current_user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalar_one_or_none()
 
             if not current_user or not current_user.is_active:
                 raise ValueError(
@@ -274,16 +304,28 @@ class OrganizationInvitationService:
                 )
 
             # 7. Vérifier l'adhésion existante
-            existing_membership = (
-                OrganizationMemberRepository
-                .get_by_user_and_organization(
-                    db, current_user_id, organization_id
+            existing_membership = db.execute(
+                select(OrganizationMember)
+                .where(
+                    OrganizationMember.user_id == current_user_id,
+                    OrganizationMember.organization_id == organization_id,
                 )
-            )
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalar_one_or_none()
 
             if existing_membership and existing_membership.is_active:
                 raise ValueError(
                     "Vous êtes déjà membre de cette organisation."
+                )
+
+            if invitation.role == "member" and get_active_members(
+                db,
+                organization_id,
+                existing_membership.id if existing_membership else None,
+            ):
+                raise ValueError(
+                    "Cette organisation possède déjà un Member actif."
                 )
 
             # 8. Créer ou réactiver l'adhésion
@@ -314,6 +356,13 @@ class OrganizationInvitationService:
 
             return membership
 
+        except IntegrityError as error:
+            db.rollback()
+            if is_active_member_unique_violation(error):
+                raise ValueError(
+                    "Cette organisation possède déjà un Member actif."
+                ) from error
+            raise
         except Exception:
             db.rollback()
             raise

@@ -1,7 +1,8 @@
 
 import pytest
 
-from sqlalchemy import create_engine, select, func
+from sqlalchemy import create_engine, select, func, text, event
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -29,6 +30,14 @@ def db():
     )
 
     Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "DROP INDEX IF EXISTS uq_one_owner_per_organization"
+        )
+        connection.exec_driver_sql(
+            "CREATE UNIQUE INDEX uq_one_owner_per_organization "
+            "ON organization_members (organization_id) WHERE role = 'owner'"
+        )
 
     TestingSessionLocal = sessionmaker(
         bind=engine,
@@ -125,17 +134,21 @@ def test_refuser_ticket_organisation_inactive(
     assert ticket_count == 0
 
 
+@pytest.mark.parametrize("channel", ["form", "api", "email"])
 def test_creer_ticket_organisation_active(
     db,
     organizations,
     ticket_data,
+    channel,
 ):
     service = TicketService(db)
     active_organization = organizations[0]
+    member = creer_utilisateur(db, "ticket-member@example.com")
+    creer_membership(db, member, active_organization)
 
     ticket = service.create_ticket(
         organization_id=active_organization.id,
-        data=ticket_data,
+        data=ticket_data.model_copy(update={"channel": channel}),
     )
 
     assert ticket.id is not None
@@ -143,7 +156,8 @@ def test_creer_ticket_organisation_active(
     assert ticket.requester_name == "Client Test"
     assert ticket.requester_email == "client@example.com"
     assert ticket.status == "open"
-    assert ticket.channel == "form"
+    assert ticket.channel == channel
+    assert ticket.assigned_to == member.id
     assert ticket.is_deleted is False
 
     ticket_count = db.scalar(
@@ -153,10 +167,91 @@ def test_creer_ticket_organisation_active(
     assert ticket_count == 1
 
 
+def test_refuser_ticket_sans_member_actif(db, organizations, ticket_data):
+    service = TicketService(db)
+    with pytest.raises(ValueError, match="aucun Member actif"):
+        service.create_ticket(organizations[0].id, ticket_data)
+
+    assert db.scalar(select(func.count()).select_from(Ticket)) == 0
+
+
+def test_refuser_ticket_si_plusieurs_members_actifs(db, organizations, ticket_data):
+    organization = organizations[0]
+    db.execute(text("DROP INDEX uq_one_active_member_per_organization"))
+    for email in ("member-one@example.com", "member-two@example.com"):
+        member = creer_utilisateur(db, email)
+        creer_membership(db, member, organization)
+
+    with pytest.raises(ValueError, match="plusieurs Members actifs"):
+        TicketService(db).create_ticket(organization.id, ticket_data)
+
+    assert db.scalar(select(func.count()).select_from(Ticket)) == 0
+
+
+def test_refuser_ticket_si_compte_global_du_member_inactif(
+    db, organizations, ticket_data
+):
+    organization = organizations[0]
+    member = creer_utilisateur(db, "inactive-global-member@example.com", is_active=False)
+    membership = creer_membership(db, member, organization, is_active=True)
+
+    with pytest.raises(ValueError, match="compte global du Member est inactif"):
+        TicketService(db).create_ticket(organization.id, ticket_data)
+
+    assert membership.is_active is True
+    assert db.scalar(select(func.count()).select_from(Ticket)) == 0
+
+
+def test_creation_verrouille_et_verifie_le_compte_actif_du_member(
+    db, organizations, ticket_data
+):
+    organization = organizations[0]
+    member = creer_utilisateur(db, "locked-member@example.com")
+    creer_membership(db, member, organization)
+    user_selects = []
+
+    def capture_user_select(connection, clauseelement, multiparams, params, options):
+        descriptions = getattr(clauseelement, "column_descriptions", ())
+        if descriptions and descriptions[0].get("entity") is User:
+            user_selects.append(clauseelement)
+
+    event.listen(db.get_bind(), "before_execute", capture_user_select)
+    try:
+        ticket = TicketService(db).create_ticket(organization.id, ticket_data)
+    finally:
+        event.remove(db.get_bind(), "before_execute", capture_user_select)
+
+    assert ticket.assigned_to == member.id
+    assert len(user_selects) == 1
+    locked_select = user_selects[0]
+    postgres_sql = str(locked_select.compile(dialect=postgresql.dialect()))
+    sqlite_sql = str(locked_select.compile(dialect=sqlite.dialect()))
+
+    assert "FOR UPDATE" in postgres_sql
+    assert "users.is_active IS true" in postgres_sql
+    assert "FOR UPDATE" not in sqlite_sql
+
+
+def test_creation_ignore_assigned_to_fourni_par_le_client(db, organizations, ticket_data):
+    organization = organizations[0]
+    member = creer_utilisateur(db, "assigned-member@example.com")
+    creer_membership(db, member, organization)
+    client_data = TicketCreate.model_validate({
+        **ticket_data.model_dump(),
+        "assigned_to": member.id + 1,
+    })
+
+    ticket = TicketService(db).create_ticket(organization.id, client_data)
+
+    assert ticket.assigned_to == member.id
+
+
 @pytest.fixture
 def ticket_a_affecter(db, organizations, ticket_data):
     organization = organizations[0]
     service = TicketService(db)
+    member = creer_utilisateur(db, "automatic-member@example.com")
+    creer_membership(db, member, organization)
 
     ticket = service.create_ticket(
         organization_id=organization.id,
@@ -200,19 +295,11 @@ def test_affecter_ticket_utilisateur_actif_et_membre_actif(
     ticket_a_affecter,
 ):
     service, ticket, organization = ticket_a_affecter
-
-    user = creer_utilisateur(
-        db,
-        "agent@example.com",
-        is_active=True,
-    )
-
-    creer_membership(
-        db,
-        user,
-        organization,
-        is_active=True,
-    )
+    user = db.query(User).join(OrganizationMember).filter(
+        OrganizationMember.organization_id == organization.id,
+        OrganizationMember.role == "member",
+        OrganizationMember.is_active.is_(True),
+    ).one()
 
     updated_ticket = service.assign_ticket(
         ticket.id,
@@ -228,19 +315,13 @@ def test_refuser_affectation_utilisateur_inactif(
     ticket_a_affecter,
 ):
     service, ticket, organization = ticket_a_affecter
-
-    user = creer_utilisateur(
-        db,
-        "agent_inactif@example.com",
-        is_active=False,
-    )
-
-    creer_membership(
-        db,
-        user,
-        organization,
+    user = db.query(User).join(OrganizationMember).filter_by(
+        organization_id=organization.id,
+        role="member",
         is_active=True,
-    )
+    ).one()
+    user.is_active = False
+    db.commit()
 
     with pytest.raises(ValueError, match="compte de cet utilisateur est inactif"):
         service.assign_ticket(
@@ -249,7 +330,7 @@ def test_refuser_affectation_utilisateur_inactif(
             TicketAssign(assigned_to=user.id),
         )
 
-    assert ticket.assigned_to is None
+    assert ticket.assigned_to == user.id
 
 
 def test_refuser_affectation_utilisateur_introuvable(
@@ -265,7 +346,7 @@ def test_refuser_affectation_utilisateur_introuvable(
             TicketAssign(assigned_to=999),
         )
 
-    assert ticket.assigned_to is None
+    assert ticket.assigned_to is not None
 
 
 def test_refuser_affectation_membership_inactif(
@@ -273,19 +354,14 @@ def test_refuser_affectation_membership_inactif(
     ticket_a_affecter,
 ):
     service, ticket, organization = ticket_a_affecter
-
-    user = creer_utilisateur(
-        db,
-        "agent_membership_inactif@example.com",
+    membership = db.query(OrganizationMember).filter_by(
+        organization_id=organization.id,
+        role="member",
         is_active=True,
-    )
-
-    creer_membership(
-        db,
-        user,
-        organization,
-        is_active=False,
-    )
+    ).one()
+    membership.is_active = False
+    db.commit()
+    user = db.get(User, membership.user_id)
 
     with pytest.raises(ValueError, match="membership est inactif"):
         service.assign_ticket(
@@ -294,7 +370,7 @@ def test_refuser_affectation_membership_inactif(
             TicketAssign(assigned_to=user.id),
         )
 
-    assert ticket.assigned_to is None
+    assert ticket.assigned_to == user.id
 
 
 def test_isolation_entre_organisations(db, ticket_a_affecter, organizations):

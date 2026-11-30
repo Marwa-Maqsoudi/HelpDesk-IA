@@ -1,13 +1,16 @@
 
 from sqlalchemy.orm import Session
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.models.user import User
 from app.models.organization import Organization
 from app.models.organization_member import OrganizationMember
 
 from app.repositories.organization_member_repository import (
-    OrganizationMemberRepository
+    OrganizationMemberRepository,
+    get_active_members,
+    is_active_member_unique_violation,
 )
 
 
@@ -48,9 +51,21 @@ class OrganizationMemberService:
                     "Organisation introuvable ou inactive."
                 )
 
-            # 3. Vérifier le demandeur et l'utilisateur à ajouter
-            current_user = db.get(User, current_user_id)
-            new_user = db.get(User, user_id)
+            # 3. Verrouiller les comptes dans l'ordre croissant des IDs
+            user_ids = sorted({current_user_id, user_id})
+
+            locked_users = db.execute(
+                select(User)
+                .where(User.id.in_(user_ids))
+                .order_by(User.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalars().all()
+
+            users_by_id = {user.id: user for user in locked_users}
+
+            current_user = users_by_id.get(current_user_id)
+            new_user = users_by_id.get(user_id)
 
             if not current_user or not current_user.is_active:
                 raise ValueError("Utilisateur demandeur invalide.")
@@ -113,6 +128,15 @@ class OrganizationMemberService:
                     "Cet utilisateur est déjà membre."
                 )
 
+            if role == "member" and get_active_members(
+                db,
+                organization_id,
+                existing_membership.id if existing_membership else None,
+            ):
+                raise ValueError(
+                    "Cette organisation possède déjà un Member actif."
+                )
+
             # 9. Réactiver une ancienne adhésion
             if existing_membership:
                 existing_membership.role = role
@@ -136,6 +160,13 @@ class OrganizationMemberService:
 
             return membership
 
+        except IntegrityError as error:
+            db.rollback()
+            if is_active_member_unique_violation(error):
+                raise ValueError(
+                    "Cette organisation possède déjà un Member actif."
+                ) from error
+            raise
         except Exception:
             db.rollback()
             raise
@@ -267,6 +298,14 @@ class OrganizationMemberService:
                     "Transférez d'abord la propriété à un autre membre."
                 )
 
+            if (
+                current_membership.role == "admin"
+                and target.role == "admin"
+            ):
+                raise PermissionError(
+                    "Un Admin ne peut pas désactiver l'adhésion d'un autre Admin."
+                )
+
             # 5. Désactivation logique
             OrganizationMemberRepository.deactivate(db, target)
 
@@ -302,24 +341,52 @@ class OrganizationMemberService:
                 select(Organization)
                 .where(Organization.id == organization_id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             ).scalar_one_or_none()
 
             if not organization or not organization.is_active:
                 raise ValueError("Organisation introuvable ou inactive.")
 
-            old_owner = (
-                OrganizationMemberRepository
-                .get_by_user_and_organization(
-                    db, current_owner_id, organization_id
-                )
-            )
+            # Lock both accounts in ID order, after the organization lock.
+            users = db.execute(
+                select(User)
+                .where(User.id.in_(sorted((current_owner_id, new_owner_id))))
+                .order_by(User.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalars().all()
+            users_by_id = {user.id: user for user in users}
 
-            new_owner = (
-                OrganizationMemberRepository
-                .get_by_user_and_organization(
-                    db, new_owner_id, organization_id
+            if (
+                current_owner_id not in users_by_id
+                or not users_by_id[current_owner_id].is_active
+            ):
+                raise ValueError("L'Owner actuel doit exister et être actif.")
+
+            if (
+                new_owner_id not in users_by_id
+                or not users_by_id[new_owner_id].is_active
+            ):
+                raise ValueError("Le nouvel Owner doit être actif.")
+
+            # Lock the relevant memberships only after both account locks.
+            memberships = db.execute(
+                select(OrganizationMember)
+                .where(
+                    OrganizationMember.organization_id == organization_id,
+                    OrganizationMember.user_id.in_(
+                        sorted((current_owner_id, new_owner_id))
+                    ),
                 )
-            )
+                .order_by(OrganizationMember.user_id, OrganizationMember.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalars().all()
+            memberships_by_user_id = {
+                membership.user_id: membership for membership in memberships
+            }
+            old_owner = memberships_by_user_id.get(current_owner_id)
+            new_owner = memberships_by_user_id.get(new_owner_id)
 
             if (
                 not old_owner
@@ -330,18 +397,10 @@ class OrganizationMemberService:
                     "Seul l'Owner actuel peut transférer la propriété."
                 )
 
-            if (
-                not new_owner
-                or not new_owner.is_active
-            ):
+            if not new_owner or not new_owner.is_active:
                 raise ValueError(
                     "Le nouvel Owner doit être un membre actif."
                 )
-
-            new_user = db.get(User, new_owner_id)
-
-            if not new_user or not new_user.is_active:
-                raise ValueError("Le nouvel Owner doit être actif.")
 
             # L'ancien Owner devient Admin avant la promotion du nouveau.
             old_owner.role = "admin"
@@ -422,6 +481,16 @@ class OrganizationMemberService:
                     "L'Owner ne peut pas modifier son propre rôle ici."
                 )
 
+            if new_role == "member" and target.role != "member":
+                if get_active_members(
+                    db,
+                    organization_id,
+                    exclude_membership_id=target.id,
+                ):
+                    raise ValueError(
+                        "Cette organisation possède déjà un Member actif."
+                    )
+
             # 6. Modifier le rôle
             target.role = new_role
             db.flush()
@@ -431,6 +500,13 @@ class OrganizationMemberService:
 
             return target
 
+        except IntegrityError as error:
+            db.rollback()
+            if is_active_member_unique_violation(error):
+                raise ValueError(
+                    "Cette organisation possède déjà un Member actif."
+                ) from error
+            raise
         except Exception:
             db.rollback()
             raise

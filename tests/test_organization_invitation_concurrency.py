@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.database import SessionLocal
 from app.models.organization import Organization
@@ -19,6 +19,15 @@ from app.services.organization_invitation_service import (
 )
 
 
+def _assert_isolated_postgres_database(db):
+    assert db.get_bind().dialect.name == "postgresql", (
+        "Ces tests de concurrence exigent PostgreSQL."
+    )
+    assert db.scalar(text("SELECT current_database()")) == "helpdesk_ia_test", (
+        "Refus d'écrire hors de la base PostgreSQL isolée helpdesk_ia_test."
+    )
+
+
 @pytest.fixture
 def invitation_concurrency_data():
     # Données propres à ces tests, avec identifiants uniques
@@ -27,6 +36,7 @@ def invitation_concurrency_data():
     suffix = uuid.uuid4().hex[:12]
 
     with SessionLocal() as db:
+        _assert_isolated_postgres_database(db)
         organization = Organization(
             name=f"Concurrency {suffix}",
             email=f"org-{suffix}@test.com",
@@ -53,6 +63,7 @@ def invitation_concurrency_data():
         owner_id = owner.id
 
     with SessionLocal() as db:
+        _assert_isolated_postgres_database(db)
         invitation, token = OrganizationInvitationService.create_invitation(
             db,
             owner_id,
@@ -62,6 +73,7 @@ def invitation_concurrency_data():
         invitation_id = invitation.id
 
     with SessionLocal() as db:
+        _assert_isolated_postgres_database(db)
         invited_user = User(
             full_name="Invited User",
             email=f"invite-{suffix}@test.com",
@@ -81,6 +93,7 @@ def invitation_concurrency_data():
 
     # Nettoyage après le test
     with SessionLocal() as db:
+        _assert_isolated_postgres_database(db)
         db.query(Organization).filter(
             Organization.id == organization_id
         ).delete()
@@ -96,6 +109,7 @@ def test_two_simultaneous_acceptances(invitation_concurrency_data):
 
     def accept():
         with SessionLocal() as db:
+            _assert_isolated_postgres_database(db)
             barrier.wait(timeout=10)
             try:
                 OrganizationInvitationService.accept_invitation(
@@ -114,6 +128,7 @@ def test_two_simultaneous_acceptances(invitation_concurrency_data):
     assert sorted(results) == ["rejected", "success"]
 
     with SessionLocal() as db:
+        _assert_isolated_postgres_database(db)
         invitation = db.get(
             OrganizationInvitation, data["invitation_id"]
         )
@@ -136,6 +151,7 @@ def test_accept_and_revoke_simultaneously(invitation_concurrency_data):
 
     def accept():
         with SessionLocal() as db:
+            _assert_isolated_postgres_database(db)
             barrier.wait(timeout=10)
             try:
                 OrganizationInvitationService.accept_invitation(
@@ -149,6 +165,7 @@ def test_accept_and_revoke_simultaneously(invitation_concurrency_data):
 
     def revoke():
         with SessionLocal() as db:
+            _assert_isolated_postgres_database(db)
             barrier.wait(timeout=10)
             try:
                 OrganizationInvitationService.revoke_invitation(
@@ -176,6 +193,7 @@ def test_accept_and_revoke_simultaneously(invitation_concurrency_data):
     )
 
     with SessionLocal() as db:
+        _assert_isolated_postgres_database(db)
         invitation = db.get(
             OrganizationInvitation, data["invitation_id"]
         )

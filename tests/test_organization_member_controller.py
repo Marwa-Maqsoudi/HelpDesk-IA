@@ -119,7 +119,7 @@ def membership_routes_client():
                 OrganizationMember(
                     user_id=target_user.id,
                     organization_id=active_organization.id,
-                    role="member",
+                    role="admin",
                     is_active=True,
                 ),
                 OrganizationMember(
@@ -131,7 +131,7 @@ def membership_routes_client():
                 OrganizationMember(
                     user_id=target_user.id,
                     organization_id=inactive_organization.id,
-                    role="member",
+                    role="admin",
                     is_active=True,
                 ),
             ]

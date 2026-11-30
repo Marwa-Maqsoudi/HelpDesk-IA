@@ -1,7 +1,38 @@
 
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.organization_member import OrganizationMember
+
+
+ACTIVE_MEMBER_UNIQUE_INDEX = "uq_one_active_member_per_organization"
+
+
+def get_active_members(
+    db: Session,
+    organization_id: int,
+    exclude_membership_id: int | None = None,
+) -> list[OrganizationMember]:
+    statement = select(OrganizationMember).where(
+        OrganizationMember.organization_id == organization_id,
+        OrganizationMember.role == "member",
+        OrganizationMember.is_active.is_(True),
+    )
+    if exclude_membership_id is not None:
+        statement = statement.where(
+            OrganizationMember.id != exclude_membership_id
+        )
+    return list(db.scalars(statement).all())
+
+
+def is_active_member_unique_violation(error: IntegrityError) -> bool:
+    original = error.orig
+    diagnostic = getattr(original, "diag", None)
+    if getattr(diagnostic, "constraint_name", None) == ACTIVE_MEMBER_UNIQUE_INDEX:
+        return True
+    # SQLite reports columns instead of a partial-index name.
+    return "UNIQUE constraint failed: organization_members.organization_id" in str(original)
 
 
 class OrganizationMemberRepository:

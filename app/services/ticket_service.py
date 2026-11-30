@@ -2,6 +2,7 @@ from app.models.organization import Organization
 
 from collections.abc import Callable
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.ticket import Ticket
@@ -16,6 +17,7 @@ from app.schemas.ticket import (
 )
 
 from app.models.user import User
+from app.repositories.organization_member_repository import get_active_members
 
 class TicketService:
 
@@ -78,10 +80,11 @@ class TicketService:
     ) -> Ticket:
 
         # Verifier que l'organisation existe
-        organization = self.db.get(
-            Organization,
-            organization_id
-        )
+        organization = self.db.execute(
+            select(Organization)
+            .where(Organization.id == organization_id)
+            .with_for_update()
+        ).scalar_one_or_none()
 
         if organization is None:
             raise ValueError(
@@ -95,6 +98,30 @@ class TicketService:
                 "cette organisation est inactive."
             )
 
+        active_members = get_active_members(self.db, organization_id)
+        if not active_members:
+            raise ValueError(
+                "Impossible de créer le ticket : aucun Member actif n'est affecté à cette organisation."
+            )
+        if len(active_members) > 1:
+            raise ValueError(
+                "Impossible de créer le ticket : plusieurs Members actifs sont affectés à cette organisation."
+            )
+
+        assigned_member = self.db.execute(
+            select(User)
+            .where(
+                User.id == active_members[0].user_id,
+                User.is_active.is_(True),
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if assigned_member is None:
+            raise ValueError(
+                "Impossible de créer le ticket : le compte global du Member est inactif."
+            )
+
         ticket_data = data.model_dump()
 
         # Valeurs controlees par le backend
@@ -102,7 +129,7 @@ class TicketService:
             "organization_id": organization_id,
             "channel": data.channel,
             "status": "open",
-            "assigned_to": None,
+            "assigned_to": assigned_member.id,
             "is_deleted": False,
             "deleted_at": None,
         })

@@ -83,6 +83,34 @@ def test_owner_can_create_invitation(db_session):
     assert len(token) > 20
 
 
+def test_cannot_create_second_pending_member_invitation(db_session):
+    organization = creer_organisation(db_session)
+    owner = creer_owner(db_session, organization)
+    OrganizationInvitationService.create_invitation(
+        db_session, owner.id, organization.id, "first-invite@test.com", "member"
+    )
+
+    with pytest.raises(ValueError, match="invitation Member est déjà en attente"):
+        OrganizationInvitationService.create_invitation(
+            db_session, owner.id, organization.id, "second-invite@test.com", "member"
+        )
+
+
+def test_cannot_invite_member_when_active_member_exists(db_session):
+    organization = creer_organisation(db_session)
+    owner = creer_owner(db_session, organization)
+    member = creer_utilisateur(db_session, "member@test.com")
+    OrganizationMemberRepository.create(
+        db_session, member.id, organization.id, "member"
+    )
+    db_session.commit()
+
+    with pytest.raises(ValueError, match="déjà un Member actif"):
+        OrganizationInvitationService.create_invitation(
+            db_session, owner.id, organization.id, "invite@test.com", "member"
+        )
+
+
 def test_token_is_hashed(db_session):
     organization = creer_organisation(db_session)
     owner = creer_owner(db_session, organization)
@@ -441,6 +469,54 @@ def test_cannot_accept_if_already_active_member(db_session):
         )
 
 
+def test_cannot_accept_member_invitation_when_place_is_occupied(db_session):
+    organization = creer_organisation(db_session)
+    owner = creer_owner(db_session, organization)
+    invitation, token = OrganizationInvitationService.create_invitation(
+        db_session, owner.id, organization.id, "invited@test.com", "member"
+    )
+    invited_user = creer_utilisateur(db_session, "invited@test.com")
+    active_member = creer_utilisateur(db_session, "active-member@test.com")
+    OrganizationMemberRepository.create(
+        db_session, active_member.id, organization.id, "member"
+    )
+    db_session.commit()
+
+    with pytest.raises(ValueError, match="déjà un Member actif"):
+        OrganizationInvitationService.accept_invitation(
+            db_session, invited_user.id, token
+        )
+
+    db_session.refresh(invitation)
+    assert invitation.status == "pending"
+
+
+def test_cannot_reactivate_member_invitation_when_place_is_occupied(db_session):
+    organization = creer_organisation(db_session)
+    owner = creer_owner(db_session, organization)
+    invitation, token = OrganizationInvitationService.create_invitation(
+        db_session, owner.id, organization.id, "invited@test.com", "member"
+    )
+    invited_user = creer_utilisateur(db_session, "invited@test.com")
+    old_membership = OrganizationMemberRepository.create(
+        db_session, invited_user.id, organization.id, "member"
+    )
+    old_membership.is_active = False
+    active_member = creer_utilisateur(db_session, "active-member@test.com")
+    OrganizationMemberRepository.create(
+        db_session, active_member.id, organization.id, "member"
+    )
+    db_session.commit()
+
+    with pytest.raises(ValueError, match="déjà un Member actif"):
+        OrganizationInvitationService.accept_invitation(
+            db_session, invited_user.id, token
+        )
+
+    db_session.refresh(old_membership)
+    assert old_membership.is_active is False
+
+
 # ---------------------------------------------------------
 # Tests de revoke_invitation()
 # ---------------------------------------------------------
@@ -579,7 +655,8 @@ def test_owner_can_get_invitations(db_session):
         db_session,
         owner.id,
         organization.id,
-        "invite2@test.com"
+        "invite2@test.com",
+        "admin",
     )
 
     result = OrganizationInvitationService.get_invitations(

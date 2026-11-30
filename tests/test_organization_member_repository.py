@@ -1,4 +1,7 @@
 
+import pytest
+from sqlalchemy.exc import IntegrityError
+
 from app.models.organization import Organization
 from app.models.user import User
 from app.repositories.organization_member_repository import (
@@ -42,6 +45,29 @@ def test_create_membership(db_session):
     assert membership.user_id == user.id
     assert membership.organization_id == organization.id
     assert membership.role == "member"
+
+
+def test_database_rejects_second_active_member_for_organization(db_session):
+    organization = creer_organisation(db_session)
+    first_user = creer_utilisateur(db_session)
+    second_user = User(
+        full_name="Second User",
+        email="second-user@test.com",
+        password_hash="hashed_password",
+    )
+    db_session.add(second_user)
+    db_session.flush()
+    OrganizationMemberRepository.create(
+        db_session, first_user.id, organization.id, "member"
+    )
+    db_session.commit()
+
+    with pytest.raises(IntegrityError):
+        OrganizationMemberRepository.create(
+            db_session, second_user.id, organization.id, "member"
+        )
+
+    db_session.rollback()
 
 
 def test_get_by_id(db_session):

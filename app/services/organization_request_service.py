@@ -3,6 +3,7 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.organization import Organization
@@ -137,6 +138,28 @@ class OrganizationRequestService:
         try:
             # Créer l'organisation.
             organization_repository.create(self.db, organization)
+
+            # Keep the shared lock order explicit: organization, then user,
+            # then the new membership.
+            self.db.execute(
+                select(Organization)
+                .where(Organization.id == organization.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalar_one()
+
+            # Lock and refresh its owner before adding membership.
+            owner = self.db.execute(
+                select(User)
+                .where(User.id == request.requested_by)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalar_one_or_none()
+
+            if owner is None or not owner.is_active:
+                raise ValueError(
+                    "Le compte du demandeur est introuvable ou inactif."
+                )
 
             # Ajouter le demandeur comme propriétaire.
             membership = OrganizationMember(

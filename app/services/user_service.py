@@ -22,6 +22,8 @@ from app.core.security import (
 
 class UserService:
 
+    DEACTIVATION_DISCOVERY_MAX_ATTEMPTS = 5
+
     def __init__(self, db: Session):
         self.db = db
         self.user_repository = UserRepository(db)
@@ -185,55 +187,142 @@ class UserService:
         user_id: int,
         actor: User
     ) -> User:
+        # This initial lookup preserves the existing not-found and permission
+        # behavior; it is not a row lock. The locked, refreshed lookup below
+        # is authoritative for the deactivation.
         user = self.get_user_by_id(user_id)
 
         if actor.id != user.id and not actor.is_platform_admin:
             raise PermissionError("You cannot deactivate this account")
 
-        if not user.is_active:
-            raise ValueError("User account is already inactive")
-
         try:
-            # Find organizations currently owned by the target. Lock the
-            # organizations before their memberships, matching the lock order
-            # used by organization membership operations.
-            owner_memberships = self.db.execute(
-                select(OrganizationMember)
-                .where(
-                    OrganizationMember.user_id == user.id,
-                    OrganizationMember.role == "owner",
-                    OrganizationMember.is_active.is_(True),
+            for attempt in range(self.DEACTIVATION_DISCOVERY_MAX_ATTEMPTS):
+                # Lock organizations first, in a stable order shared with
+                # ownership transfers, membership changes, and ticket creation.
+                organization_ids = self.db.scalars(
+                    select(OrganizationMember.organization_id)
+                    .where(
+                        OrganizationMember.user_id == user_id,
+                        OrganizationMember.is_active.is_(True),
+                    )
+                    .distinct()
+                    .order_by(OrganizationMember.organization_id)
+                ).all()
+
+                organizations = []
+                if organization_ids:
+                    organizations = self.db.execute(
+                        select(Organization)
+                        .where(Organization.id.in_(organization_ids))
+                        .order_by(Organization.id)
+                        .with_for_update()
+                        .execution_options(populate_existing=True)
+                    ).scalars().all()
+                locked_organization_ids = {
+                    organization.id for organization in organizations
+                }
+
+                # Lock and refresh the account only after all discovered
+                # organizations have been locked.
+                user = self.db.execute(
+                    select(User)
+                    .where(User.id == user_id)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                ).scalar_one_or_none()
+
+                if user is None:
+                    raise ValueError("User not found")
+                if not user.is_active:
+                    raise ValueError("User account is already inactive")
+
+                # Membership creators that follow the same lock order cannot
+                # add an active membership after this user lock. A creator
+                # that committed while the initial scan was running can,
+                # however, have introduced an organization we did not lock.
+                active_organization_ids = set(self.db.scalars(
+                    select(OrganizationMember.organization_id)
+                    .where(
+                        OrganizationMember.user_id == user_id,
+                        OrganizationMember.is_active.is_(True),
+                    )
+                    .distinct()
+                    .order_by(OrganizationMember.organization_id)
+                ).all())
+                newly_discovered_ids = (
+                    active_organization_ids - locked_organization_ids
                 )
-            ).scalars().all()
-            organization_ids = {
-                membership.organization_id for membership in owner_memberships
-            }
 
-            if organization_ids:
-                organizations = self.db.execute(
-                    select(Organization)
-                    .where(Organization.id.in_(organization_ids))
-                    .with_for_update()
-                ).scalars().all()
+                if newly_discovered_ids:
+                    # Never acquire an organization lock after the user lock.
+                    # Roll back every lock and restart discovery in order.
+                    self.db.rollback()
+                    if attempt + 1 < self.DEACTIVATION_DISCOVERY_MAX_ATTEMPTS:
+                        continue
+                    raise ValueError(
+                        "Les adhésions changent simultanément. "
+                        "Veuillez réessayer la désactivation."
+                    )
 
-                for organization in organizations:
-                    organization.is_active = False
+                # Re-read Owner memberships only after discovery is stable.
+                owner_memberships = []
+                if locked_organization_ids:
+                    owner_memberships = self.db.execute(
+                        select(OrganizationMember)
+                        .where(
+                            OrganizationMember.user_id == user_id,
+                            OrganizationMember.organization_id.in_(
+                                locked_organization_ids
+                            ),
+                            OrganizationMember.role == "owner",
+                            OrganizationMember.is_active.is_(True),
+                        )
+                        .order_by(
+                            OrganizationMember.organization_id,
+                            OrganizationMember.id,
+                        )
+                        .with_for_update()
+                        .execution_options(populate_existing=True)
+                    ).scalars().all()
 
-                memberships = self.db.execute(
-                    select(OrganizationMember)
-                    .where(OrganizationMember.organization_id.in_(organization_ids))
-                    .with_for_update()
-                ).scalars().all()
+                owner_organization_ids = {
+                    membership.organization_id
+                    for membership in owner_memberships
+                }
 
-                for membership in memberships:
-                    membership.is_active = False
+                if owner_organization_ids:
+                    for organization in organizations:
+                        if organization.id in owner_organization_ids:
+                            organization.is_active = False
 
-            deactivated_user = self.user_repository.deactivate(user)
+                    memberships = self.db.execute(
+                        select(OrganizationMember)
+                        .where(
+                            OrganizationMember.organization_id.in_(
+                                owner_organization_ids
+                            )
+                        )
+                        .order_by(
+                            OrganizationMember.organization_id,
+                            OrganizationMember.id,
+                        )
+                        .with_for_update()
+                        .execution_options(populate_existing=True)
+                    ).scalars().all()
 
-            self.db.commit()
-            self.db.refresh(deactivated_user)
+                    for membership in memberships:
+                        membership.is_active = False
 
-            return deactivated_user
+                deactivated_user = self.user_repository.deactivate(user)
+
+                self.db.commit()
+                self.db.refresh(deactivated_user)
+                return deactivated_user
+
+            raise ValueError(
+                "Les adhésions changent simultanément. "
+                "Veuillez réessayer la désactivation."
+            )
 
         except Exception:
             self.db.rollback()
