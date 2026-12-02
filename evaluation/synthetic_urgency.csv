@@ -1,0 +1,17 @@
+id,text,urgency
+1,My account was compromised after a data breach.,critical
+2,Une fuite de données expose nos fichiers.,critical
+3,All users affected by the incident.,critical
+4,Le service indisponible bloque mon travail.,high
+5,Please fix this urgent access issue.,high
+6,Production down on one server.,high
+7,Un message d'erreur apparaît après le paiement.,medium
+8,My invoice is missing from the portal.,medium
+9,Le colis est endommagé.,medium
+10,What are your normal delivery hours?,low
+11,Quels modes de paiement acceptez-vous ?,low
+12,There is no data breach. What is the support phone number?,low
+13,Est-ce urgent de changer mon moyen de paiement ?,low
+14,My team reports a suspected security incident.,critical
+15,No error appeared but the dashboard is still unavailable.,high
+16,The customer is unhappy about the price.,medium

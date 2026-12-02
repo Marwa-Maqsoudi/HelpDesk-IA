@@ -144,6 +144,12 @@ class Ticket(Base):
         nullable=True
     )
 
+    classification_status: Mapped[str | None] = mapped_column(String(12))
+    classification_run: Mapped[str | None] = mapped_column(String(32))
+    classification_details: Mapped[dict | None] = mapped_column(JSON)
+    classification_error: Mapped[str | None] = mapped_column(String(255))
+    classified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     # Informations liées à l'IA
     ai_suggested_response: Mapped[str | None] = mapped_column(
         Text,

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="700" height="276" preserveAspectRatio="xMinYMin meet" viewBox="0 0 700 276" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="700" height="276"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-276)" style="clip-path: url(#clip)">
+		<g transform="">
+			<text x="22" y="249" style="font-family: Helvetica-Bold; font-size: 14px;fill: rgb(9%,19%,27%); stroke:none;" transform="translate(0,498) scale(1,-1)">Classification - F1 macro sur validation</text>
+			<g transform="">
+				<g transform="">
+					<rect x="180.0" y="47.138888888888886" width="475.4861802430463" height="20.555555555555557" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(7%,48%,50%); fill-rule: evenodd;"/>
+					<rect x="180.0" y="77.97222222222221" width="473.93780483770774" height="20.555555555555557" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(7%,48%,50%); fill-rule: evenodd;"/>
+					<rect x="180.0" y="108.80555555555554" width="461.32656309533184" height="20.555555555555543" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(7%,48%,50%); fill-rule: evenodd;"/>
+					<rect x="180.0" y="139.63888888888889" width="480.61056383843334" height="20.555555555555543" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(7%,48%,50%); fill-rule: evenodd;"/>
+					<rect x="180.0" y="170.4722222222222" width="481.561990599089" height="20.555555555555543" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(7%,48%,50%); fill-rule: evenodd;"/>
+					<rect x="180.0" y="201.30555555555554" width="480.7709942767922" height="20.555555555555543" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(7%,48%,50%); fill-rule: evenodd;"/>
+					<g transform=""/>
+				</g>
+				<g transform="">
+					<g transform="">
+						<path d="M 180,42 L 180,227 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+					</g>
+					<g transform="">
+						<path d="M 180,42 L 175,42 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 180,72.833333 L 175,72.833333 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 180,103.666667 L 175,103.666667 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 180,134.5 L 175,134.5 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 180,165.333333 L 175,165.333333 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 180,196.166667 L 175,196.166667 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 180,227 L 175,227 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+					</g>
+					<g transform="">
+						<g transform=" matrix(1,0,0,1,175,57.416667)">
+							<text x="-88.94" y="-4.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-8) scale(1,-1)">intent / naive_bayes</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,175,88.25)">
+							<text x="-51.13" y="-4.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-8) scale(1,-1)">intent / svm</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,175,119.083333)">
+							<text x="-63.36" y="-4.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-8) scale(1,-1)">intent / logistic</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,175,149.916667)">
+							<text x="-102.83" y="-4.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-8) scale(1,-1)">category / naive_bayes</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,175,180.75)">
+							<text x="-65.02" y="-4.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-8) scale(1,-1)">category / svm</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,175,211.583333)">
+							<text x="-77.25" y="-4.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-8) scale(1,-1)">category / logistic</text>
+						</g>
+					</g>
+				</g>
+				<g transform="">
+					<g transform="">
+						<path d="M 180,42 L 662,42 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+					</g>
+					<g transform="">
+						<path d="M 180,42 L 180,37 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 276.4,42 L 276.4,37 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 372.8,42 L 372.8,37 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 469.2,42 L 469.2,37 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 565.6,42 L 565.6,37 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+						<path d="M 662,42 L 662,37 Z" style="stroke: rgb(0%,0%,0%); stroke-linecap: butt; stroke-width: 1;"/>
+					</g>
+					<g transform="">
+						<g transform=" matrix(1,0,0,1,180,37)">
+							<text x="-2.7800000000000002" y="-10.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-20) scale(1,-1)">0</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,276.4,37)">
+							<text x="-6.950000000000001" y="-10.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-20) scale(1,-1)">0.2</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,372.8,37)">
+							<text x="-6.950000000000001" y="-10.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-20) scale(1,-1)">0.4</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,469.2,37)">
+							<text x="-6.950000000000001" y="-10.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-20) scale(1,-1)">0.6</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,565.6,37)">
+							<text x="-6.950000000000001" y="-10.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-20) scale(1,-1)">0.8</text>
+						</g>
+						<g transform=" matrix(1,0,0,1,662,37)">
+							<text x="-2.7800000000000002" y="-10.0" style="font-family: Helvetica; font-size: 10px;fill: rgb(0%,0%,0%); stroke:none;" transform="translate(0,-20) scale(1,-1)">1</text>
+						</g>
+					</g>
+				</g>
+			</g>
+		</g>
+	</g>
+</svg>

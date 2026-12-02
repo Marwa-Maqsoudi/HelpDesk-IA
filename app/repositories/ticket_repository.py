@@ -27,7 +27,8 @@ def get_ticket_by_id(
     db: Session,
     ticket_id: int,
     organization_id: int,
-    include_deleted: bool = False
+    include_deleted: bool = False,
+    *, lock: bool = False,
 ) -> Ticket | None:
 
     query = select(Ticket).where(
@@ -38,6 +39,8 @@ def get_ticket_by_id(
     if not include_deleted:
         query = query.where(Ticket.is_deleted.is_(False))
 
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
     return db.scalar(query)
 
 

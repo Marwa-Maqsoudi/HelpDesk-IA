@@ -76,6 +76,11 @@ class TicketResponse(BaseModel):
 
     channel: TicketChannel
 
+    classification_status: str | None = None
+    classification_details: dict | None = None
+    classification_error: str | None = None
+    classified_at: datetime | None = None
+
     ai_suggested_response: str | None
     source_references: list | None
     ai_review_status: str | None

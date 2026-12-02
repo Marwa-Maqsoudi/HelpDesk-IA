@@ -1,5 +1,6 @@
+import os
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
@@ -7,7 +8,14 @@ from app.controllers.user_controller import get_current_user
 from app.models.organization import Organization
 from app.models.organization_member import OrganizationMember
 from app.models.user import User
+from app.repositories.ticket_repository import get_ticket_by_id
+#from app.services.ticket_answer_service import TicketAnswerService
 from app.services.ticket_service import TicketService
+from app.services.knowledge_service import KnowledgeService
+from app.schemas.knowledge import KnowledgeSearchPassage
+from app.services.ticket_classification_service import (
+    enqueue_classification, prepare_classification,
+)
 
 from app.schemas.ticket import (
     TicketCreate,
@@ -96,15 +104,16 @@ def require_active_membership(
 )
 def create_ticket(
     data: TicketCreate,
+    background: BackgroundTasks,
     organization_id: int = Query(gt=0),
     service: TicketService = Depends(get_ticket_service)
 ):
 
     try:
-        return service.create_ticket(
-            organization_id,
-            data
-        )
+        ticket = service.create_ticket(organization_id, data)
+        if os.environ.get("REDIS_URL") and ticket.classification_run:
+            background.add_task(enqueue_classification, organization_id, ticket.id, ticket.classification_run)
+        return ticket
 
     except ValueError as e:
         raise HTTPException(
@@ -422,3 +431,47 @@ def restore_ticket(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(e)
         )
+
+
+@router.post("/{ticket_id}/classify", response_model=TicketResponse, status_code=202)
+def classify_again(
+    ticket_id: int, background: BackgroundTasks, organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db), actor: User = Depends(get_current_user),
+):
+    require_active_membership(db, actor, organization_id, {'member'})
+    ticket = get_ticket_by_id(db, ticket_id, organization_id, lock=True)
+    if ticket is None:
+        raise HTTPException(404, "Ticket introuvable.")
+    if ticket.assigned_to != actor.id:
+        raise HTTPException(403, "La relance est réservée à l'agent affecté.")
+    try:
+        run_id = prepare_classification(ticket)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+    db.commit()
+    background.add_task(enqueue_classification, organization_id, ticket_id, run_id)
+    return ticket
+
+
+@router.get("/{ticket_id}/classification")
+def get_classification(
+    ticket_id: int, organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db), actor: User = Depends(get_current_user),
+    service: TicketService = Depends(get_ticket_service),
+):
+    ticket = get_ticket(ticket_id, organization_id, db, actor, service)
+    return {
+        "status": ticket.classification_status, "details": ticket.classification_details,
+        "error": ticket.classification_error, "classified_at": ticket.classified_at,
+    }
+
+
+@router.get("/{ticket_id}/retrieval", response_model=list[KnowledgeSearchPassage])
+def retrieve_for_ticket(
+    ticket_id: int, organization_id: int = Query(gt=0),
+    limit: int = Query(5, ge=1, le=20),
+    db: Session = Depends(get_db), actor: User = Depends(get_current_user),
+    service: TicketService = Depends(get_ticket_service),
+):
+    ticket = get_ticket(ticket_id, organization_id, db, actor, service)
+    return KnowledgeService(db, actor.id, organization_id).search(f"{ticket.subject}\n{ticket.description}"[:2400], limit, truncate=True)

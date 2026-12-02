@@ -1,6 +1,7 @@
 from app.models.organization import Organization
 
 from collections.abc import Callable
+from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -132,6 +133,8 @@ class TicketService:
             "assigned_to": assigned_member.id,
             "is_deleted": False,
             "deleted_at": None,
+            "classification_status": "pending",
+            "classification_run": uuid4().hex,
         })
 
         return self._save_ticket(
@@ -207,10 +210,9 @@ class TicketService:
         data: TicketUpdate
     ) -> Ticket:
 
-        ticket = self.get_ticket(
-            ticket_id,
-            organization_id
-        )
+        ticket = repo.get_ticket_by_id(self.db, ticket_id, organization_id, lock=True)
+        if ticket is None:
+            raise ValueError("Ticket introuvable.")
 
         # Recuperer uniquement les champs envoyes
         update_data = data.model_dump(
@@ -235,6 +237,13 @@ class TicketService:
                 raise ValueError(
                     f"Le champ {field} ne peut pas etre vide."
                 )
+
+        manual_fields = {"category", "intent", "urgency", "language"} & update_data.keys()
+        if manual_fields:
+            details = dict(ticket.classification_details or {})
+            manual_fields.update(details.get("manual_fields", []))
+            details["manual_fields"] = sorted(manual_fields)
+            ticket.classification_details = details
 
         return self._save_ticket(
             lambda: repo.update_ticket(
