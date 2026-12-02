@@ -1,3 +1,5 @@
+#from .ticket_answer import AnswerReview, TicketAnswer, TicketAnswerSource
+from .knowledge import KnowledgeChunk, KnowledgeDocument
 
 from .organization import Organization
 from .user import User
@@ -7,6 +9,11 @@ from .organization_request import OrganizationRequest
 from app.models.organization_invitation import OrganizationInvitation
 
 __all__ = [
+   # "AnswerReview",
+    #"TicketAnswer",
+   # "TicketAnswerSource",
+    "KnowledgeChunk",
+    "KnowledgeDocument",
     "Organization",
     "User",
     "OrganizationMember",

@@ -1,0 +1,41 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HELPDESK_REDIS_PORT:-6379}:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - knowledge_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  knowledge-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.knowledge
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB:-helpdesk_ia}
+      POSTGRES_PORT: 5432
+      REDIS_URL: redis://redis:6379/0
+      KNOWLEDGE_STORAGE_DIR: /knowledge
+      EMBEDDING_MODEL_DIR: /models/minilm
+      CLASSIFICATION_MODEL_DIR: /models/classification
+      OLLAMA_URL: ${OLLAMA_WORKER_URL:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./data/private-knowledge:/knowledge:ro
+      - ./data/models:/models:ro
+    command: ["rq", "worker", "--url", "redis://redis:6379/0", "knowledge", "ticket-ai"]
+
+volumes:
+  knowledge_redis:

@@ -1,0 +1,51 @@
+organization|document|section|question|language|answer
+ShopEase|livraison.pdf|Délais standard|Sous combien de jours reçoit-on une commande standard ?|fr|La livraison standard prend entre deux et quatre jours ouvrés après expédition.
+ShopEase|livraison.pdf|Points relais|How long does the parcel stay at the pickup point?|en|Le point relais conserve le colis pendant sept jours calendaires.
+ShopEase|livraison.pdf|Livraison express|Quand faut-il valider le panier pour un départ express le même jour ?|fr|En semaine, une commande Express validée avant midi est expédiée le jour même.
+ShopEase|livraison.pdf|Suivi|My tracking link shows nothing. How long should I wait?|en|Le suivi peut prendre jusqu'à vingt-quatre heures pour afficher le premier événement.
+ShopEase|livraison.pdf|Colis endommagé|Comment signaler un carton abîmé à la réception ?|fr|Signalez un colis arrivé endommagé au support dans les quarante-huit heures, avec des photos du carton et du contenu.
+ShopEase|remboursement.pdf|Retours ordinaires|Combien de temps puis-je garder un achat avant de demander son retour ?|fr|Vous pouvez demander un retour dans les trente jours calendaires suivant la réception.
+ShopEase|remboursement.pdf|Mode de remboursement|Will the refund go to a different credit card?|en|Le remboursement est crédité sur le moyen de paiement utilisé à l'achat.
+ShopEase|remboursement.pdf|Délai bancaire|L'entrepôt a réceptionné mon renvoi. Quand serai-je recrédité ?|fr|Après validation du retour, le remboursement intervient dans un délai maximal de cinq jours ouvrés.
+ShopEase|remboursement.pdf|Exclusions|Can I return a personalised mug if I change my mind?|en|Les produits personnalisés sont exclus des retours pour changement d'avis.
+ShopEase|remboursement.pdf|Erreur de préparation|Qui paie le transport de retour si l'article reçu est incorrect ?|fr|Une étiquette de retour prépayée est fournie lorsque ShopEase a expédié un article incorrect.
+ShopEase|commandes.md|Confirmation|Je ne trouve pas l'accusé de réception de mon achat. Où regarder ?|fr|Si la confirmation manque, vérifiez les courriers indésirables puis la rubrique Mes commandes.
+ShopEase|commandes.md|Annulation|Can I cancel after the warehouse has started preparing my order?|en|Une commande peut être annulée depuis Mes commandes jusqu'au début de sa préparation.
+ShopEase|commandes.md|Adresse|Puis-je changer de domicile pour un paquet déjà parti ?|fr|Le support peut modifier l'adresse uniquement tant qu'aucun numéro de suivi n'a été attribué.
+ShopEase|commandes.md|Facture|Where can I retrieve an invoice without asking support?|en|La facture PDF apparaît dans le détail de la commande dès son expédition.
+ShopEase|commandes.md|Commande invitée|Je n'ai pas de compte. Comment afficher mon achat ?|fr|Le lien de suivi d'une commande invitée se trouve dans l'email de confirmation.
+ShopEase|paiement.md|Moyens acceptés|Quels modes puis-je utiliser au passage en caisse ?|fr|ShopEase accepte Visa, Mastercard et PayPal.
+ShopEase|paiement.md|Authentification|Why did my bank open a separate verification page?|en|La banque peut demander une validation 3-D Secure avant d'autoriser un paiement par carte.
+ShopEase|paiement.md|Préautorisation|Le débit est en attente après l'échec de la commande. Va-t-il disparaître ?|fr|Une préautorisation issue d'une commande échouée est généralement libérée sous sept jours ouvrés.
+ShopEase|paiement.md|Codes promotionnels|Can I use multiple discounts in one shopping cart?|en|Un seul code promotionnel peut être appliqué par commande.
+ShopEase|paiement.md|Devise|En quelle monnaie le prix sera-t-il débité ?|fr|Toutes les transactions ShopEase sont débitées en dirhams marocains.
+ShopEase|faq_clients.pdf|Horaires|Quand un conseiller du service client est-il joignable ?|fr|Le support ShopEase répond du lundi au vendredi de 9 h à 18 h, heure de Casablanca.
+ShopEase|faq_clients.pdf|Carte cadeau|Do gift cards expire after activation?|en|Une carte cadeau ShopEase est valable douze mois à compter de son activation.
+ShopEase|faq_clients.pdf|Disponibilité|Comment être averti quand un produit épuisé revient ?|fr|Le bouton Alerte stock permet de recevoir un email au retour d'un article.
+ShopEase|faq_clients.pdf|Garantie|How long is the commercial warranty for electrical accessories?|en|Les accessoires électriques bénéficient d'une garantie commerciale de deux ans.
+ShopEase|faq_clients.pdf|Compte client|Comment supprimer mon compte ShopEase depuis l'espace client ?|fr|La fermeture du compte client se demande dans Paramètres, puis Confidentialité.
+TechNova|installation.pdf|Systèmes|Quelles versions de Windows sont prises en charge par le client ?|fr|Le client TechNova prend en charge Windows 11 64 bits à partir de la version 23H2.
+TechNova|installation.pdf|Espace requis|How much free storage do I need to install the desktop app?|en|L'installation du client nécessite au minimum deux gigaoctets libres.
+TechNova|installation.pdf|Installation silencieuse|Quel argument permet d'installer le MSI sans fenêtre interactive ?|fr|L'option /quiet permet d'exécuter le programme d'installation MSI sans interface interactive.
+TechNova|installation.pdf|Proxy|Which port must a corporate proxy allow for activation?|en|L'activation du client utilise une connexion HTTPS sortante sur le port 443.
+TechNova|installation.pdf|Vérification|Où retrouver la version qui vient d'être installée ?|fr|La version installée est affichée dans le menu Aide, puis À propos.
+TechNova|gestion_comptes.md|Réinitialisation|Combien de temps le lien de changement de mot de passe reste-t-il utilisable ?|fr|Le lien de réinitialisation du mot de passe expire après quinze minutes.
+TechNova|gestion_comptes.md|Double authentification|What do I need to generate a second factor code?|en|Le second facteur utilise une application d'authentification compatible TOTP.
+TechNova|gestion_comptes.md|Codes de secours|Puis-je utiliser plusieurs fois le même code de récupération ?|fr|Chaque code de secours pour la double authentification est à usage unique.
+TechNova|gestion_comptes.md|Délégation|Who may change the primary billing contact?|en|Seul le propriétaire du compte TechNova peut modifier le contact de facturation principal.
+TechNova|gestion_comptes.md|Session|Au bout de combien de temps d'inactivité me déconnecte-t-on ?|fr|Le portail déconnecte une session inactive après vingt minutes.
+TechNova|licences.pdf|Appareils|Sur combien de machines puis-je utiliser une licence standard ?|fr|Une licence standard TechNova permet deux appareils actifs par utilisateur.
+TechNova|licences.pdf|Transfert|How do I release a seat when replacing a laptop?|en|Désactivez l'ancien appareil dans le portail Licences avant d'activer le nouveau poste.
+TechNova|licences.pdf|Hors ligne|Combien de temps le logiciel fonctionne-t-il sans connexion ?|fr|Une licence vérifiée autorise quatorze jours d'utilisation hors ligne.
+TechNova|licences.pdf|Renouvellement|When is a subscription renewal reminder sent?|en|Le rappel de renouvellement est envoyé quinze jours avant l'échéance.
+TechNova|licences.pdf|Export|Qui peut télécharger la liste des licences pour un audit ?|fr|Les administrateurs peuvent exporter la liste des licences au format CSV depuis le portail.
+TechNova|erreurs_techniques.pdf|Erreur TN-104|Quel contrôle effectuer lorsque le code TN-104 apparaît ?|fr|Le code TN-104 indique un accès réseau indisponible et demande de vérifier le proxy HTTPS.
+TechNova|erreurs_techniques.pdf|Erreur TN-108|What does error TN-108 tell me about my computer clock?|en|Le code TN-108 indique que l'horloge système doit être synchronisée.
+TechNova|erreurs_techniques.pdf|Erreur TN-212|Que signifie l'erreur TN-212 lors de l'activation ?|fr|Le code TN-212 signifie que toutes les places de la licence sont occupées.
+TechNova|erreurs_techniques.pdf|Erreur TN-310|How do I fix a TN-310 without reinstalling the application?|en|Pour une erreur TN-310, videz le cache local depuis Outils, puis redémarrez le client.
+TechNova|erreurs_techniques.pdf|Journaux|Comment transmettre un diagnostic au support sans envoyer mes identifiants ?|fr|Exportez le journal anonymisé depuis Aide, puis Diagnostics.
+TechNova|faq_support.md|Heures de service|Le support TechNova est-il disponible le week-end ?|fr|Le support standard est disponible en semaine de 8 h à 17 h, heure de Casablanca.
+TechNova|faq_support.md|Incident majeur|Where can I check if there is an ongoing outage?|en|La page État du service répertorie les incidents confirmés et leur progression.
+TechNova|faq_support.md|Pièces jointes|Quel poids maximal peut avoir une pièce jointe du ticket ?|fr|Chaque pièce jointe au ticket TechNova peut peser jusqu'à dix mégaoctets.
+TechNova|faq_support.md|Priorité|What qualifies a ticket as critical priority?|en|Un ticket est critique quand un service de production est inaccessible à tous les utilisateurs concernés.
+TechNova|faq_support.md|Clôture|Puis-je rouvrir un ticket fermé la semaine dernière ?|fr|Un ticket clôturé peut être rouvert dans les dix jours suivant sa clôture.

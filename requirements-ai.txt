@@ -1,0 +1,6 @@
+# Optional runtime for document indexing on Python 3.13.
+# Install PyTorch CPU using the official installer before these dependencies.
+redis==7.4.1
+rq==2.12.0
+sentence-transformers>=5,<6
+langdetect==1.0.9

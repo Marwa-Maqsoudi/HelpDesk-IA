@@ -20,3 +20,9 @@ htmlcov/
 # Données locales
 data/*
 !data/.gitkeep
+
+# Private knowledge uploads and locally installed model artifacts
+/data/private-knowledge/
+/data/models/
+/data/datasets/
+!data/demo/

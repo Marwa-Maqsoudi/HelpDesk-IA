@@ -1,0 +1,26 @@
+{
+  "min_score": null,
+  "splits": {
+    "calibration": {
+      "tfidf": {
+        "examples": 10,
+        "hit_rate@1": 0.8,
+        "hit_rate@3": 0.8,
+        "hit_rate@5": 0.8,
+        "mrr@5": 0.8,
+        "mean_latency_ms": 33.251679997192696
+      }
+    },
+    "evaluation": {
+      "tfidf": {
+        "examples": 40,
+        "hit_rate@1": 0.625,
+        "hit_rate@3": 0.7,
+        "hit_rate@5": 0.85,
+        "mrr@5": 0.6920833333333334,
+        "mean_latency_ms": 21.007985003234353
+      }
+    }
+  },
+  "negative_cases": []
+}

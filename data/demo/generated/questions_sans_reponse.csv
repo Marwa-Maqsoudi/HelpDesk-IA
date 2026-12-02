@@ -1,0 +1,5 @@
+organization,question,scenario
+ShopEase,How do I fix activation error TN-212?,cross_tenant
+TechNova,Combien de jours le colis reste-t-il en point relais ?,cross_tenant
+ShopEase,Quels sont les ingrédients du pain de seigle ?,out_of_scope
+TechNova,Can I connect a telescope to the desktop client?,out_of_scope
