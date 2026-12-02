@@ -601,7 +601,7 @@ def test_owner_self_deactivation_cascades_to_all_owned_organizations(cascade_db)
     assert organizations[1].is_active is False
     assert organizations[2].is_active is True
     assert all(not m.is_active for m in memberships[:4])
-    assert memberships[4].is_active is True
+    assert memberships[4].is_active is False
     assert memberships[5].is_active is True
     assert member.is_active is True
     assert admin.is_active is True
@@ -639,7 +639,7 @@ def test_deactivating_non_owner_does_not_deactivate_organization(cascade_db, rol
     assert organizations[0].is_active is True
     assert organizations[1].is_active is True
     assert memberships[0].is_active is True
-    assert memberships[1 if role == "member" else 2].is_active is True
+    assert memberships[1 if role == "member" else 2].is_active is False
     assert owner.is_active is True
 
 
@@ -659,7 +659,7 @@ def test_owner_reactivation_does_not_reactivate_organizations_or_memberships(cas
     assert owner.is_active is True
     assert [org.is_active for org in organizations] == [False, False, True]
     assert all(not m.is_active for m in memberships[:4])
-    assert memberships[4].is_active is True
+    assert memberships[4].is_active is False
     assert memberships[5].is_active is True
 
 

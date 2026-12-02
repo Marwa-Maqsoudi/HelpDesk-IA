@@ -10,11 +10,13 @@ from app.controllers.organization_request_controller import get_db as get_reques
 from app.controllers.user_controller import get_current_user
 from app.database import Base, get_db as get_user_db
 from app.main import app
+from app.services.email_service import EmailService
 from app.models import Organization, OrganizationMember, OrganizationRequest, User
 
 
 @pytest.fixture
-def request_routes_client():
+def request_routes_client(monkeypatch):
+    monkeypatch.setattr(EmailService, 'send_email', lambda *args: None)
     engine = create_engine(
         "sqlite+pysqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -229,3 +231,131 @@ def test_refus_reserve_au_platform_admin(request_routes_client):
     assert response.status_code == 200
     assert response.json()["reviewed_by"] == ids["platform_admin"]
     assert response.json()["status"] == "rejected"
+
+
+def test_visitor_approval_creates_owner_and_enables_login(request_routes_client, monkeypatch):
+    from sqlalchemy import select
+
+    client, actor, ids, sessions = request_routes_client
+    sent = []
+    monkeypatch.setattr(EmailService, "send_email", lambda *args: sent.append(args))
+    password = "  Initial-password-123  "
+    personal_email = "visitor@example.com"
+    payload = request_payload() | {
+        "full_name": "Visitor Name",
+        "personal_email": personal_email.upper(),
+        "password": password,
+        "slug": "Café Support",
+    }
+
+    response = client.post("/organization-requests/visitor", json=payload)
+    assert response.status_code == 202, response.text
+    assert password not in response.text
+    assert client.post("/organization-requests/visitor", json=payload).json() == response.json()
+
+    with sessions() as db:
+        assert db.scalar(select(User).where(User.email == personal_email)) is None
+        request = db.scalars(select(OrganizationRequest)).one()
+        request_id = request.id
+        assert request.status == "pending"
+        assert request.applicant_password_hash is not None
+
+    assert client.post(f"/organization-requests/{request_id}/approve").status_code == 403
+    actor["user"] = SimpleNamespace(id=ids["platform_admin"], is_platform_admin=True)
+    result = client.post(f"/organization-requests/{request_id}/approve")
+    assert result.status_code == 200, result.text
+    assert result.json()["slug"] == "cafe-support"
+    assert "applicant_password_hash" not in result.json()
+    assert client.post(f"/organization-requests/{request_id}/approve").status_code == 400
+    assert client.post("/auth/login", data={"username": personal_email, "password": password}).status_code == 200
+    with sessions() as db:
+        request = db.get(OrganizationRequest, request_id)
+        assert request.applicant_password_hash is None
+        membership = db.scalars(select(OrganizationMember)).one()
+        assert membership.role == "owner"
+        assert membership.user_id == request.requested_by
+    assert [email[0] for email in sent] == [personal_email, personal_email]
+
+
+def test_invalid_visitor_request_does_not_echo_credentials(request_routes_client):
+    client, *_ = request_routes_client
+    response = client.post("/organization-requests/visitor", json={"password": "secret"})
+    assert response.status_code == 422
+    assert "secret" not in response.text
+    assert client.post("/auth/register", json={}).status_code == 404
+
+
+def test_rejection_erases_temporary_hash(request_routes_client):
+    from sqlalchemy import select
+
+    client, actor, ids, sessions = request_routes_client
+    payload = request_payload() | {
+        "full_name": "Visitor Name",
+        "personal_email": "visitor@example.com",
+        "password": "Initial-password-123",
+    }
+    assert client.post("/organization-requests/visitor", json=payload).status_code == 202
+    actor["user"] = SimpleNamespace(id=ids["platform_admin"], is_platform_admin=True)
+    request_id = client.get("/organization-requests/pending").json()[0]["id"]
+    result = client.post(
+        f"/organization-requests/{request_id}/reject",
+        json={"rejection_reason": "Dossier incomplet"},
+    )
+    assert result.status_code == 200
+    with sessions() as db:
+        request = db.get(OrganizationRequest, request_id)
+        assert request.applicant_password_hash is None
+        assert request.requested_by is None
+        assert db.scalars(select(Organization)).all() == []
+
+
+def test_invitation_registration_and_reactivation(request_routes_client):
+    from app.services.organization_invitation_service import OrganizationInvitationService
+    from app.services.user_service import UserService
+
+    client, _, ids, sessions = request_routes_client
+    service = OrganizationInvitationService
+    password = "Initial-password-123"
+    email = "new-agent@example.com"
+
+    with sessions() as db:
+        organization = Organization(
+            **request_payload(), slug="example", is_active=True
+        )
+        db.add(organization)
+        db.flush()
+        org_id = organization.id
+        db.add(OrganizationMember(
+            user_id=ids["requester"], organization_id=org_id, role="owner"
+        ))
+        db.commit()
+        _, token = service.create_invitation(db, ids["requester"], org_id, email)
+
+    payload = {"token": token, "full_name": "New Agent", "password": password}
+    assert client.post("/invitations/register", json=payload | {"role": "owner"}).status_code == 422
+    result = client.post("/invitations/register", json=payload)
+    assert result.status_code == 201, result.text
+    assert result.json()["role"] == "member"
+    assert client.post("/invitations/register", json=payload).status_code == 400
+    user_id = result.json()["user_id"]
+
+    with sessions() as db:
+        actor = db.get(User, user_id)
+        UserService(db).deactivate_user(user_id, actor)
+        _, token = service.create_invitation(db, ids["requester"], org_id, email)
+
+    assert client.post("/invitations/reactivate", json={"token": token, "password": "wrong"}).status_code == 403
+    result = client.post("/invitations/reactivate", json={"token": token, "password": password})
+    assert result.status_code == 200, result.text
+    assert result.json()["user_id"] == user_id
+
+    with sessions() as db:
+        actor = db.get(User, user_id)
+        UserService(db).deactivate_user(user_id, actor)
+        _, token = service.create_invitation(db, ids["requester"], org_id, email)
+        platform_admin = db.get(User, ids["platform_admin"])
+        UserService(db).deactivate_user(user_id, platform_admin)
+
+    response = client.post("/invitations/reactivate", json={"token": token, "password": password})
+    assert response.status_code == 403
+

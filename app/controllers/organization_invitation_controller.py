@@ -2,11 +2,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.onboarding_limit import invitation_attempt_limit
 from app.database import get_db
 from app.models.user import User
 from app.schemas.organization_invitation import (
     OrganizationInvitationCreate,
     OrganizationInvitationAccept,
+    InvitationRegistration,
+    InvitationReactivation,
     OrganizationInvitationResponse,
 )
 from app.services.organization_invitation_service import (
@@ -167,6 +170,40 @@ def accept_invitation(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
         )
+
+
+@router.post("/invitations/register", response_model=OrganizationMemberResponse, status_code=201, dependencies=[Depends(invitation_attempt_limit.check)])
+def register_from_invitation(
+    data: InvitationRegistration,
+    db: Session = Depends(get_db),
+):
+    try:
+        membership = OrganizationInvitationService.accept_invitation(db, None, data.token, data)
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error))
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    if membership is None:
+        raise HTTPException(status_code=410, detail="Cette invitation a expiré.")
+    return membership
+
+
+@router.post("/invitations/reactivate", response_model=OrganizationMemberResponse, dependencies=[Depends(invitation_attempt_limit.check)])
+def reactivate_from_invitation(
+    data: InvitationReactivation,
+    db: Session = Depends(get_db),
+):
+    try:
+        membership = OrganizationInvitationService.accept_invitation(
+            db, None, data.token, reactivation=data
+        )
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error))
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    if membership is None:
+        raise HTTPException(status_code=410, detail="Cette invitation a expiré.")
+    return membership
 
 
 # ---------------------------------------------------------

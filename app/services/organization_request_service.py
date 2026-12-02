@@ -1,11 +1,16 @@
 
+import logging
 import re
 import unicodedata
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.security import hash_password
+from app.schemas.organization_request import VisitorOrganizationRequestCreate
+from app.services.email_service import EmailService
 from app.models.organization import Organization
 from app.models.organization_member import OrganizationMember
 from app.models.organization_request import OrganizationRequest
@@ -13,6 +18,8 @@ from app.repositories import organization_repository
 from app.repositories import organization_request_repository
 
 from app.models.user import User
+
+logger = logging.getLogger(__name__)
 
 # Transformer le nom d'une organisation en slug utilisable dans une URL.
 def make_slug(value: str) -> str:
@@ -38,6 +45,84 @@ class OrganizationRequestService:
 
         return actor
 
+    def _requested_slug(self, slug: str | None) -> str | None:
+        if slug is None:
+            return None
+        normalized = make_slug(slug)
+        if organization_repository.get_by_slug(self.db, normalized):
+            raise ValueError("Ce slug est indisponible.")
+        return normalized
+
+    def submit_visitor(self, data: VisitorOrganizationRequestCreate) -> OrganizationRequest | None:
+        email = str(data.personal_email).strip().lower()
+        fields = data.model_dump(exclude={"personal_email", "full_name", "password"})
+        fields["email"] = str(data.email).strip().lower()
+        fields["slug"] = self._requested_slug(data.slug)
+
+        hashed_password = hash_password(data.password.get_secret_value())
+
+        # Return the same acknowledgement for existing accounts and duplicates.
+        existing = self.db.scalar(select(User.id).where(func.lower(User.email) == email))
+        pending = self.db.scalar(select(OrganizationRequest.id).where(
+            OrganizationRequest.applicant_email == email,
+            OrganizationRequest.status == "pending",
+        ))
+        if existing is not None or pending is not None:
+            return None
+
+        request = OrganizationRequest(
+            **fields,
+            applicant_email=email,
+            applicant_name=data.full_name,
+            applicant_password_hash=hashed_password,
+            status="pending",
+        )
+        try:
+            organization_request_repository.create(self.db, request)
+            self.db.commit()
+        except IntegrityError as error:
+            self.db.rollback()
+            constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+            if constraint != "uq_organization_requests_pending_applicant":
+                raise
+        except Exception:
+            self.db.rollback()
+            raise
+        else:
+            return request
+        return None
+
+    @classmethod
+    def notify_received(cls, email: str, request_id: int) -> None:
+        cls._notify(
+            email,
+            "Demande d'organisation reçue",
+            "Votre demande est en attente de décision.",
+            request_id,
+        )
+
+    def _get_pending_for_update(self, request_id: int) -> OrganizationRequest:
+        request = self.db.scalar(
+            select(OrganizationRequest)
+            .where(OrganizationRequest.id == request_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if request is None:
+            raise ValueError("Demande introuvable.")
+        if request.status != "pending":
+            raise ValueError("Cette demande a déjà été traitée.")
+        return request
+
+    @staticmethod
+    def _notify(email: str | None, subject: str, body: str, request_id: int) -> None:
+        if email is None:
+            return
+        try:
+            EmailService.send_email(email, subject, body)
+        except (OSError, ValueError):
+            logger.warning("Notification de la demande %s en échec (%s).", request_id, subject)
+
     # Créer une demande d'organisation.
     def create_request(self, data: dict, requested_by: int):
 
@@ -48,6 +133,7 @@ class OrganizationRequestService:
         }
 
         data["email"] = data["email"].lower()
+        data["slug"] = self._requested_slug(data.get("slug"))
 
         # Vérifier que le demandeur existe et que son compte est actif.
         user = self.db.get(User, requested_by)
@@ -107,124 +193,106 @@ class OrganizationRequestService:
 
         self._require_platform_admin(platform_admin_id)
 
-        request = organization_request_repository.get_by_id(
-            self.db, request_id
-        )
-
-        if request is None:
-            raise ValueError("Demande introuvable.")
-
-        if request.status != "pending":
-            raise ValueError("Cette demande a déjà été traitée.")
-
-        # Générer un slug unique.
-        base_slug = make_slug(request.name)
-        slug = base_slug
-        suffix = 2
-
-        while organization_repository.get_by_slug(self.db, slug):
-            slug = f"{base_slug}-{suffix}"
-            suffix += 1
-
-        organization = Organization(
-            name=request.name,
-            email=request.email,
-            organization_type=request.organization_type,
-            description=request.description,
-            slug=slug,
-            is_active=True,
-        )
-
         try:
-            # Créer l'organisation.
+            request = self._get_pending_for_update(request_id)
+            slug = self._requested_slug(request.slug)
+            if slug is None:
+                base_slug = make_slug(request.name)[:90].rstrip("-")
+                slug = base_slug
+                suffix = 2
+                while organization_repository.get_by_slug(self.db, slug):
+                    slug = f"{base_slug}-{suffix}"
+                    suffix += 1
+
+            organization = Organization(
+                name=request.name,
+                email=request.email,
+                organization_type=request.organization_type,
+                description=request.description,
+                slug=slug,
+                logo_url=request.logo_url,
+                is_active=True,
+            )
             organization_repository.create(self.db, organization)
 
-            # Keep the shared lock order explicit: organization, then user,
-            # then the new membership.
-            self.db.execute(
-                select(Organization)
-                .where(Organization.id == organization.id)
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            ).scalar_one()
-
-            # Lock and refresh its owner before adding membership.
-            owner = self.db.execute(
-                select(User)
-                .where(User.id == request.requested_by)
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            ).scalar_one_or_none()
-
-            if owner is None or not owner.is_active:
-                raise ValueError(
-                    "Le compte du demandeur est introuvable ou inactif."
+            if request.requested_by is None:
+                owner = self._create_visitor_owner(request)
+            else:
+                owner = self.db.scalar(
+                    select(User)
+                    .where(User.id == request.requested_by)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
                 )
+                if owner is None or not owner.is_active:
+                    raise ValueError("Le compte du demandeur est introuvable ou inactif.")
 
-            # Ajouter le demandeur comme propriétaire.
-            membership = OrganizationMember(
-                user_id=request.requested_by,
+            self.db.add(OrganizationMember(
+                user_id=owner.id,
                 organization_id=organization.id,
                 role="owner",
                 is_active=True,
-            )
-            self.db.add(membership)
-
-            # Enregistrer l'approbation.
+            ))
+            email = owner.email
+            request.requested_by = owner.id
             request.status = "approved"
             request.reviewed_by = platform_admin_id
             request.reviewed_at = datetime.now(timezone.utc)
             request.organization_id = organization.id
-
-            # Tout valider dans une seule transaction.
+            request.applicant_password_hash = None
             self.db.commit()
-
-            self.db.refresh(request)
-            self.db.refresh(organization)
-
-            return request
-
+        except IntegrityError as error:
+            self.db.rollback()
+            constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+            if constraint in {"ix_users_email", "ix_organizations_slug"}:
+                raise ValueError("Le compte ou le slug est devenu indisponible.") from error
+            raise
         except Exception:
             self.db.rollback()
             raise
 
-    # Rejeter une demande.
-    def reject_request(
-        self, request_id: int, platform_admin_id: int, reason: str
-    ):
+        self._notify(email, "Demande d'organisation approuvée",
+                     "Votre organisation a été créée. Vous pouvez vous connecter à HelpDesk IA.", request_id)
+        self.db.refresh(request)
+        return request
 
-        self._require_platform_admin(platform_admin_id)
-
-        request = organization_request_repository.get_by_id(
-            self.db, request_id
+    def _create_visitor_owner(self, request: OrganizationRequest) -> User:
+        if not all((request.applicant_name, request.applicant_email, request.applicant_password_hash)):
+            raise ValueError("Identifiants du demandeur incomplets.")
+        if self.db.scalar(select(User.id).where(func.lower(User.email) == request.applicant_email)):
+            raise ValueError("Cette adresse est devenue indisponible.")
+        owner = User(
+            full_name=request.applicant_name,
+            email=request.applicant_email,
+            password_hash=request.applicant_password_hash,
+            is_platform_admin=False,
         )
+        self.db.add(owner)
+        self.db.flush()
+        return owner
 
-        if request is None:
-            raise ValueError("Demande introuvable.")
-
-        if request.status != "pending":
-            raise ValueError("Cette demande a déjà été traitée.")
-
-        # Nettoyer et vérifier la raison du rejet.
+    def reject_request(self, request_id: int, platform_admin_id: int, reason: str):
+        self._require_platform_admin(platform_admin_id)
         reason = reason.strip()
-
         if not reason:
             raise ValueError("La raison du rejet est obligatoire.")
-
         try:
+            request = self._get_pending_for_update(request_id)
+            requester = self.db.get(User, request.requested_by) if request.requested_by else None
+            email = requester.email if requester else request.applicant_email
             request.status = "rejected"
             request.reviewed_by = platform_admin_id
             request.reviewed_at = datetime.now(timezone.utc)
             request.rejection_reason = reason
-
+            request.applicant_password_hash = None
             self.db.commit()
-            self.db.refresh(request)
-
-            return request
-
         except Exception:
             self.db.rollback()
             raise
+
+        self._notify(email, "Demande d'organisation refusée", reason, request_id)
+        self.db.refresh(request)
+        return request
 
     # Récupérer toutes les demandes
     def get_all_requests(self):

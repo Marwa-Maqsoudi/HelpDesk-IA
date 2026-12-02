@@ -33,12 +33,13 @@ ACCESS_TOKEN_EXPIRE_MINUTES = int(
 if not JWT_SECRET_KEY:
     raise RuntimeError("JWT_SECRET_KEY est absent du fichier .env")
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: int, auth_version: int = 0) -> str:
     """Crée un token JWT pour un utilisateur."""
     now = datetime.now(timezone.utc)
 
     payload = {
         "sub": str(user_id),
+        "ver": auth_version,
         "iat": now,
         "exp": now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
     }
@@ -51,6 +52,10 @@ def create_access_token(user_id: int) -> str:
 
 
 def decode_access_token(token: str) -> int:
+    return decode_access_credentials(token)[0]
+
+
+def decode_access_credentials(token: str) -> tuple[int, int]:
     """Vérifie le JWT et retourne l'identifiant utilisateur."""
     try:
         payload = jwt.decode(
@@ -65,7 +70,10 @@ def decode_access_token(token: str) -> int:
         if user_id <= 0:
             raise ValueError("Identifiant invalide")
 
-        return user_id
+        version = payload.get("ver", 0)
+        if type(version) is not int or version < 0:
+            raise ValueError("Version de session invalide")
+        return user_id, version
 
     except (InvalidTokenError, ValueError, TypeError) as exc:
         raise ValueError("Token JWT invalide ou expiré") from exc

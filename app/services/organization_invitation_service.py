@@ -4,10 +4,13 @@ import secrets
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.security import hash_password
+from app.services.user_service import UserService
+from app.schemas.organization_invitation import InvitationReactivation, InvitationRegistration
 from app.models.organization import Organization
 from app.models.organization_invitation import OrganizationInvitation
 from app.models.organization_member import OrganizationMember
@@ -110,15 +113,16 @@ class OrganizationInvitationService:
             # à un utilisateur inscrit
             existing_user = db.scalar(
                 select(User).where(
-                    User.email == email
+                    func.lower(User.email) == email
                 )
             )
 
-            if existing_user:
-                raise ValueError(
-                    "Cet utilisateur possède déjà un compte. "
-                    "Utilisez l'ajout direct de membres."
-                )
+            if existing_user and db.scalar(select(OrganizationMember.id).where(
+                OrganizationMember.organization_id == organization_id,
+                OrganizationMember.user_id == existing_user.id,
+                OrganizationMember.is_active.is_(True),
+            )):
+                raise ValueError("Cet utilisateur est déjà membre de cette organisation.")
 
             # 7. Vérifier les invitations en attente
             existing_invitation = (
@@ -147,7 +151,10 @@ class OrganizationInvitationService:
                     )
 
             if existing_invitation:
-                if existing_invitation.expires_at > now:
+                expires_at = existing_invitation.expires_at
+                if expires_at.tzinfo is None:
+                    expires_at = expires_at.replace(tzinfo=timezone.utc)
+                if expires_at > now:
                     raise ValueError(
                         "Une invitation est déjà en attente "
                         "pour cette adresse email."
@@ -213,8 +220,10 @@ class OrganizationInvitationService:
     @staticmethod
     def accept_invitation(
         db: Session,
-        current_user_id: int,
-        token: str
+        current_user_id: int | None,
+        token: str,
+        registration: InvitationRegistration | None = None,
+        reactivation: InvitationReactivation | None = None
     ) -> OrganizationMember | None:
 
         try:
@@ -275,33 +284,56 @@ class OrganizationInvitationService:
             now = datetime.now(timezone.utc)
 
             # 5. Vérifier l'expiration
-            if invitation.expires_at <= now:
+            expires_at = invitation.expires_at
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if expires_at <= now:
                 OrganizationInvitationRepository.update(
                     db, invitation, status="expired"
                 )
                 db.commit()
                 return None
 
-            # 6. Lock and refresh the account before changing its membership.
-            current_user = db.execute(
-                select(User)
-                .where(User.id == current_user_id)
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            ).scalar_one_or_none()
+            account_query = select(User)
+            if registration is None and reactivation is None:
+                account_query = account_query.where(User.id == current_user_id)
+            else:
+                account_query = account_query.where(func.lower(User.email) == invitation.email)
+            current_user = db.scalar(
+                account_query.with_for_update().execution_options(populate_existing=True)
+            )
+            if registration is not None:
+                if current_user is not None:
+                    raise PermissionError("Cette invitation requiert une authentification.")
+                current_user = User(
+                    full_name=registration.full_name,
+                    email=invitation.email,
+                    password_hash=hash_password(registration.password.get_secret_value()),
+                    is_platform_admin=False,
+                )
+                db.add(current_user)
+                db.flush()
+
+            if reactivation is not None:
+                if (
+                    current_user is None
+                    or current_user.is_active
+                    or current_user.is_platform_admin
+                    or not current_user.invitation_reactivation_allowed
+                    or not UserService.verify_password(
+                        reactivation.password.get_secret_value(), current_user.password_hash
+                    )
+                ):
+                    raise PermissionError("Réactivation impossible avec cette invitation.")
+                current_user.is_active = True
+                current_user.invitation_reactivation_allowed = False
 
             if not current_user or not current_user.is_active:
-                raise ValueError(
-                    "Utilisateur connecté introuvable ou inactif."
-                )
+                raise ValueError("Utilisateur connecté introuvable ou inactif.")
 
-            if (
-                current_user.email.strip().lower()
-                != invitation.email
-            ):
-                raise PermissionError(
-                    "Cette invitation est destinée à une autre adresse email."
-                )
+            if current_user.email.strip().lower() != invitation.email:
+                raise PermissionError("Cette invitation est destinée à une autre adresse email.")
+            current_user_id = current_user.id
 
             # 7. Vérifier l'adhésion existante
             existing_membership = db.execute(
@@ -362,6 +394,9 @@ class OrganizationInvitationService:
                 raise ValueError(
                     "Cette organisation possède déjà un Member actif."
                 ) from error
+            constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+            if constraint == "ix_users_email" and registration is not None:
+                raise PermissionError("Cette invitation requiert une authentification.") from error
             raise
         except Exception:
             db.rollback()

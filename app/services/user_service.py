@@ -234,6 +234,11 @@ class UserService:
                 if user is None:
                     raise ValueError("User not found")
                 if not user.is_active:
+                    if actor.is_platform_admin and actor.id != user.id and user.invitation_reactivation_allowed:
+                        user.invitation_reactivation_allowed = False
+                        self.db.commit()
+                        self.db.refresh(user)
+                        return user
                     raise ValueError("User account is already inactive")
 
                 # Membership creators that follow the same lock order cannot
@@ -313,6 +318,21 @@ class UserService:
                     for membership in memberships:
                         membership.is_active = False
 
+                user.invitation_reactivation_allowed = actor.id == user.id and not user.is_platform_admin
+                if user.invitation_reactivation_allowed:
+                    former_memberships = self.db.scalars(
+                        select(OrganizationMember)
+                        .where(
+                            OrganizationMember.user_id == user.id,
+                            OrganizationMember.is_active.is_(True),
+                        )
+                        .order_by(OrganizationMember.organization_id, OrganizationMember.id)
+                        .with_for_update()
+                    )
+                    for membership in former_memberships:
+                        membership.is_active = False
+
+                user.auth_version = (user.auth_version or 0) + 1
                 deactivated_user = self.user_repository.deactivate(user)
 
                 self.db.commit()
@@ -343,6 +363,7 @@ class UserService:
             raise ValueError("User account is already active")
 
         try:
+            user.invitation_reactivation_allowed = False
             activated_user = self.user_repository.activate(user)
 
             self.db.commit()

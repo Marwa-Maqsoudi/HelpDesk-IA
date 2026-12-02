@@ -48,7 +48,8 @@ class OrganizationMember(Base):
             "uq_one_owner_per_organization",
             "organization_id",
             unique=True,
-            postgresql_where=text("role = 'owner'")
+            postgresql_where=text("role = 'owner'"),
+            sqlite_where=text("role = 'owner'"),
         ),
         # Preserve inactive membership history while limiting active Members.
         Index(

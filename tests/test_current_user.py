@@ -58,3 +58,15 @@ def test_current_user_inactive():
         )
 
     assert exc.value.status_code == 401
+
+
+def test_deactivation_invalidates_jwt_after_reactivation():
+    user = SimpleNamespace(id=1, is_active=True, auth_version=1)
+    db = Mock()
+    db.get.return_value = user
+
+    with pytest.raises(HTTPException) as exc:
+        get_current_user(token=create_access_token(1, auth_version=0), db=db)
+
+    assert exc.value.status_code == 401
+    assert get_current_user(token=create_access_token(1, auth_version=1), db=db) is user

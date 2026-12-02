@@ -1,7 +1,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import String, Boolean, DateTime, func
+from sqlalchemy import String, Integer, Boolean, DateTime, func, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -49,6 +49,12 @@ class User(Base):
         default=False,
       nullable=False
 )
+
+    invitation_reactivation_allowed: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+
+    auth_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
     # Dates
     created_at: Mapped[datetime] = mapped_column(

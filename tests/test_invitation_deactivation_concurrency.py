@@ -261,8 +261,8 @@ def test_acceptance_commits_first_then_deactivation_retries_discovery(
         assert accepted_membership.id == membership.id
         assert invitation.status == "accepted"
         assert invitee.is_active is False
-        # Existing policy: a non-Owner's accepted membership remains active.
-        assert membership.is_active is True
+        # Voluntary deactivation disables the membership created before it.
+        assert membership.is_active is False
         # The first scan missed the uncommitted membership; retry locked its org.
         assert len(organization_locks) == 1
 

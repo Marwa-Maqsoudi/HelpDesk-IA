@@ -11,7 +11,7 @@ from app.schemas.user import (
 from app.services.user_service import UserService
 
 from fastapi.security import OAuth2PasswordBearer
-from app.core.security import decode_access_token
+from app.core.security import decode_access_credentials
 
 router = APIRouter(
     prefix="/users",
@@ -37,7 +37,7 @@ def get_current_user(
 
     # 1. Vérifier le token et récupérer l'identifiant
     try:
-        user_id = decode_access_token(token)
+        user_id, auth_version = decode_access_credentials(token)
     except ValueError:
         raise credentials_exception
 
@@ -45,7 +45,7 @@ def get_current_user(
     user = db.get(User, user_id)
 
     # 3. Vérifier qu'il existe et que son compte est actif
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or getattr(user, 'auth_version', 0) != auth_version:
         raise credentials_exception
 
     # 4. Retourner l'utilisateur authentifié
@@ -58,7 +58,13 @@ def get_current_user(
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED
 )
-def create_user(user_data: UserCreate, db: Session = Depends(get_db)):
+def create_user(
+    user_data: UserCreate,
+    db: Session = Depends(get_db),
+    actor: User = Depends(get_current_user),
+):
+    if not actor.is_platform_admin:
+        raise HTTPException(status_code=403, detail="Platform Admin access required")
     service = UserService(db)
 
     try:

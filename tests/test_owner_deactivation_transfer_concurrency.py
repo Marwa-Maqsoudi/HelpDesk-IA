@@ -295,7 +295,7 @@ def test_transfer_first_is_revalidated_before_deactivation_cascade(
         assert old_user.is_active is False
         assert organization.is_active is True
         assert old_membership.role == "admin"
-        assert old_membership.is_active is True
+        assert old_membership.is_active is False
         assert new_membership.role == "owner"
         assert new_membership.is_active is True
 

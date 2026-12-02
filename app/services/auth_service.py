@@ -59,7 +59,7 @@ class AuthService:
         if not user.is_active:
             raise ValueError("Compte inactif")
 
-        access_token = create_access_token(user.id)
+        access_token = create_access_token(user.id, user.auth_version or 0)
 
         return {
             "access_token": access_token,

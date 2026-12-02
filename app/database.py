@@ -18,7 +18,7 @@ DATABASE_URL = (
 )
 
 # Créer le moteur de connexion
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, hide_parameters=True)
 
 # Fabriquer des sessions pour communiquer avec la base
 SessionLocal = sessionmaker(

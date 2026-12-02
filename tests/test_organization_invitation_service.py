@@ -197,22 +197,18 @@ def test_member_cannot_create_invitation(db_session):
         )
 
 
-def test_cannot_invite_registered_user(db_session):
+def test_can_invite_registered_user(db_session):
     organization = creer_organisation(db_session)
     owner = creer_owner(db_session, organization)
+    user = creer_utilisateur(db_session, "registered@test.com")
 
-    creer_utilisateur(db_session, "registered@test.com")
+    _, token = OrganizationInvitationService.create_invitation(
+        db_session, owner.id, organization.id, "registered@test.com"
+    )
+    membership = OrganizationInvitationService.accept_invitation(db_session, user.id, token)
 
-    # Préserver les données de préparation avant le rollback du Service
-    db_session.commit()
-
-    with pytest.raises(ValueError):
-        OrganizationInvitationService.create_invitation(
-            db_session,
-            owner.id,
-            organization.id,
-            "registered@test.com"
-        )
+    assert membership.user_id == user.id
+    assert membership.organization_id == organization.id
 
 
 def test_cannot_create_duplicate_pending_invitation(db_session):

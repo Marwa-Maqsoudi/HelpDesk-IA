@@ -8,6 +8,8 @@ from sqlalchemy import (
     ForeignKey,
     Text,
     CheckConstraint,
+    Index,
+    text,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -18,7 +20,14 @@ from app.database import Base
 class OrganizationRequest(Base):
     __tablename__ = "organization_requests"
 
-    __table_args__ = (  #impose à PostgreSQL de n'accepter que trois valeurs pour status
+    __table_args__ = (
+        Index(
+            "uq_organization_requests_pending_applicant",
+            "applicant_email",
+            unique=True,
+            postgresql_where=text("status = 'pending' AND applicant_email IS NOT NULL"),
+            sqlite_where=text("status = 'pending' AND applicant_email IS NOT NULL"),
+        ),  #impose à PostgreSQL de n'accepter que trois valeurs pour status
         CheckConstraint(
             "status IN ('pending', 'approved', 'rejected')",
             name="ck_organization_request_status",
@@ -44,12 +53,18 @@ class OrganizationRequest(Base):
     )
 
     # id de l'utilisateur qui a fait la demande
-    requested_by: Mapped[int] = mapped_column(
+    requested_by: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"),  #ondelete="RESTRICT" : empêche la suppression d'un utilisateur qui possède encore cette demande.
                 # ForeignKey("users.id") : référence la colonne id de la table users
-        nullable=False, # chaque demande doit avoir un demandeur
+        nullable=True,
         index=True, # facilite la recherche des demandes par utilisateur
     )
+
+    applicant_name: Mapped[str | None] = mapped_column(String(150))
+    applicant_email: Mapped[str | None] = mapped_column(String(255))
+    applicant_password_hash: Mapped[str | None] = mapped_column(String(255))
+    slug: Mapped[str | None] = mapped_column(String(100))
+    logo_url: Mapped[str | None] = mapped_column(String(500))
 
     # Statut de la demande 
     status: Mapped[str] = mapped_column(

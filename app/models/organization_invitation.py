@@ -33,7 +33,8 @@ class OrganizationInvitation(Base):
             "organization_id",
             "email",
             unique=True,
-            postgresql_where=text("status = 'pending'")
+            postgresql_where=text("status = 'pending'"),
+            sqlite_where=text("status = 'pending'")
         ),
     )
 

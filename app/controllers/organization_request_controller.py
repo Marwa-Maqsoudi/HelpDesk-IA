@@ -1,11 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.onboarding_limit import visitor_request_limit
 from app.database import SessionLocal
 from app.controllers.user_controller import get_current_user
 from app.models.user import User
 from app.schemas.organization_request import (
     OrganizationRequestCreate,
+    VisitorOrganizationRequestCreate,
     OrganizationRequestReject,
     OrganizationRequestResponse,
 )
@@ -33,13 +35,33 @@ def get_request_service(db: Session = Depends(get_db)):
 @router.post("/", response_model=OrganizationRequestResponse, status_code=201)
 def create_organization_request(
     data: OrganizationRequestCreate,
+    background: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     service: OrganizationRequestService = Depends(get_request_service),
 ):
     try:
-        return service.create_request(data.model_dump(), current_user.id)
+        request = service.create_request(data.model_dump(), current_user.id)
+        email = getattr(current_user, "email", None)
+        if email is not None:
+            background.add_task(service.notify_received, email, request.id)
+        return request
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+@router.post("/visitor", status_code=202, dependencies=[Depends(visitor_request_limit.check)])
+def submit_visitor_request(
+    data: VisitorOrganizationRequestCreate,
+    background: BackgroundTasks,
+    service: OrganizationRequestService = Depends(get_request_service),
+):
+    try:
+        request = service.submit_visitor(data)
+        if request is not None:
+            background.add_task(service.notify_received, str(data.personal_email).strip().lower(), request.id)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+    return {"message": "Si la demande peut être traitée, vous recevrez un email après décision."}
+
 
 # Récupérer les demandes d'un utilisateur
 @router.get("/mine", response_model=list[OrganizationRequestResponse])

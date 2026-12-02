@@ -1,5 +1,7 @@
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from app.controllers.ticket_controller import router as tickets_router
 
@@ -18,6 +20,16 @@ app = FastAPI(
     description="Support client assisté par intelligence artificielle",
     version="0.1.0",
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    # Validation errors can otherwise echo submitted credentials and tokens.
+    details = [
+        {"loc": entry["loc"], "msg": entry["msg"], "type": entry["type"]}
+        for entry in error.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": details})
 
 
 # ROUTER : TICKETS
