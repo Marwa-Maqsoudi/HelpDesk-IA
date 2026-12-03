@@ -4,7 +4,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.controllers.knowledge_controller import router as knowledge_router
-#from app.controllers.ticket_answer_controller import router as ticket_answers_router
+from app.controllers.ticket_answer_controller import router as ticket_answers_router
 from app.controllers.ticket_controller import router as tickets_router
 
 from app.controllers.organization_controller import router as organizations_router
@@ -26,7 +26,6 @@ app = FastAPI(
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, error: RequestValidationError):
-    # Validation errors can otherwise echo submitted credentials and tokens.
     details = [
         {"loc": entry["loc"], "msg": entry["msg"], "type": entry["type"]}
         for entry in error.errors()
@@ -36,7 +35,7 @@ async def validation_error(request: Request, error: RequestValidationError):
 
 # ROUTER : TICKETS
 app.include_router(tickets_router)
-#app.include_router(ticket_answers_router)
+app.include_router(ticket_answers_router)
 app.include_router(knowledge_router)
 
 # ROUTER :ORGANIZATIONS

@@ -9,7 +9,7 @@ from app.models.organization import Organization
 from app.models.organization_member import OrganizationMember
 from app.models.user import User
 from app.repositories.ticket_repository import get_ticket_by_id
-#from app.services.ticket_answer_service import TicketAnswerService
+from app.services.ticket_answer_service import TicketAnswerService
 from app.services.ticket_service import TicketService
 from app.services.knowledge_service import KnowledgeService
 from app.schemas.knowledge import KnowledgeSearchPassage
@@ -345,16 +345,16 @@ def update_final_response(
     organization_id: int = Query(gt=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    service: TicketService = Depends(get_ticket_service)
 ):
     require_active_membership(db, current_user, organization_id, {"member"})
 
     try:
-        return service.update_final_response(
-            ticket_id,
-            organization_id,
-            data
+        _, ticket = TicketAnswerService(
+            db, organization_id, ticket_id, current_user.id
+        ).manual(
+            data.final_response, assigned_only=False
         )
+        return ticket
 
     except ValueError as e:
         raise HTTPException(
