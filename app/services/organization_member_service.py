@@ -1,7 +1,6 @@
-
+from app.services.subscription_service import SubscriptionService
 from sqlalchemy.orm import Session
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 
 from app.models.user import User
 from app.models.organization import Organization
@@ -9,8 +8,6 @@ from app.models.organization_member import OrganizationMember
 
 from app.repositories.organization_member_repository import (
     OrganizationMemberRepository,
-    get_active_members,
-    is_active_member_unique_violation,
 )
 
 
@@ -96,6 +93,8 @@ class OrganizationMemberService:
                     "Permission insuffisante pour ajouter un membre."
                 )
 
+            SubscriptionService(db, organization_id).require_operational(current_membership)
+
             # 5. Un Admin peut uniquement ajouter un membre
             if (
                 current_membership.role == "admin"
@@ -128,19 +127,13 @@ class OrganizationMemberService:
                     "Cet utilisateur est déjà membre."
                 )
 
-            if role == "member" and get_active_members(
-                db,
-                organization_id,
-                existing_membership.id if existing_membership else None,
-            ):
-                raise ValueError(
-                    "Cette organisation possède déjà un Member actif."
-                )
+            SubscriptionService(db, organization_id).check_member(role)
 
             # 9. Réactiver une ancienne adhésion
             if existing_membership:
                 existing_membership.role = role
                 existing_membership.is_active = True
+                existing_membership.quota_suspended = False
 
                 db.flush()
                 membership = existing_membership
@@ -160,13 +153,6 @@ class OrganizationMemberService:
 
             return membership
 
-        except IntegrityError as error:
-            db.rollback()
-            if is_active_member_unique_violation(error):
-                raise ValueError(
-                    "Cette organisation possède déjà un Member actif."
-                ) from error
-            raise
         except Exception:
             db.rollback()
             raise
@@ -197,6 +183,7 @@ class OrganizationMemberService:
         if not membership or not membership.is_active:
             raise PermissionError("Accès refusé.")
 
+        SubscriptionService(db, organization_id).require_operational(membership)
         return [
             member
             for member in OrganizationMemberRepository.get_by_organization(
@@ -231,6 +218,7 @@ class OrganizationMemberService:
         if not membership or not membership.is_active:
             raise PermissionError("Accès refusé.")
 
+        SubscriptionService(db, organization_id).require_operational(membership)
         target = (
             OrganizationMemberRepository
             .get_by_user_and_organization(
@@ -280,6 +268,8 @@ class OrganizationMemberService:
                 or current_membership.role not in ("owner", "admin")
             ):
                 raise PermissionError("Permission insuffisante.")
+
+            SubscriptionService(db, organization_id).require_operational(current_membership)
 
             # 3. Récupérer le membre à désactiver
             target = (
@@ -402,11 +392,19 @@ class OrganizationMemberService:
                     "Le nouvel Owner doit être un membre actif."
                 )
 
+            subscriptions = SubscriptionService(db, organization_id)
+            subscriptions.require_operational(new_owner)
+            subscriptions.check_member("admin", new_owner.id)
+
             # L'ancien Owner devient Admin avant la promotion du nouveau.
+            if new_owner.role == "admin":
+                new_owner.quota_suspended = True
+                db.flush()
             old_owner.role = "admin"
             db.flush()
 
             new_owner.role = "owner"
+            new_owner.quota_suspended = False
             db.flush()
 
             db.commit()
@@ -481,15 +479,9 @@ class OrganizationMemberService:
                     "L'Owner ne peut pas modifier son propre rôle ici."
                 )
 
-            if new_role == "member" and target.role != "member":
-                if get_active_members(
-                    db,
-                    organization_id,
-                    exclude_membership_id=target.id,
-                ):
-                    raise ValueError(
-                        "Cette organisation possède déjà un Member actif."
-                    )
+            if new_role != target.role:
+                SubscriptionService(db, organization_id).check_member(new_role, target.id)
+                target.quota_suspended = False
 
             # 6. Modifier le rôle
             target.role = new_role
@@ -500,13 +492,6 @@ class OrganizationMemberService:
 
             return target
 
-        except IntegrityError as error:
-            db.rollback()
-            if is_active_member_unique_violation(error):
-                raise ValueError(
-                    "Cette organisation possède déjà un Member actif."
-                ) from error
-            raise
         except Exception:
             db.rollback()
             raise

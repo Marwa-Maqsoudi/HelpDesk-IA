@@ -1,7 +1,8 @@
-
+from app.services.subscription_service import SubscriptionService, problem
 import hashlib
 import hmac
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
@@ -363,6 +364,24 @@ class UserService:
             raise ValueError("User account is already active")
 
         try:
+            memberships = list(self.db.scalars(
+                select(OrganizationMember).where(
+                    OrganizationMember.user_id == user_id,
+                    OrganizationMember.is_active.is_(True),
+                ).order_by(OrganizationMember.organization_id)
+            ))
+            for membership in memberships:
+                SubscriptionService(self.db, membership.organization_id).lock()
+            for membership in memberships:
+                if membership.role == "owner":
+                    continue
+                subscriptions = SubscriptionService(self.db, membership.organization_id)
+                try:
+                    subscriptions.check_member(membership.role, membership.id)
+                except HTTPException as error:
+                    if error.status_code != 409:
+                        raise
+                    membership.quota_suspended = True
             user.invitation_reactivation_allowed = False
             activated_user = self.user_repository.activate(user)
 

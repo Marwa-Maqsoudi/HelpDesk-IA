@@ -1,3 +1,4 @@
+from app.services.subscription_service import SubscriptionService, problem
 import os
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
@@ -85,6 +86,7 @@ def require_active_membership(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Une adhésion active à cette organisation est requise.",
         )
+    SubscriptionService(db, organization_id).require_operational(membership)
     if allowed_roles is not None and membership.role not in allowed_roles:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

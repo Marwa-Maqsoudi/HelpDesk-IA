@@ -1,4 +1,4 @@
-
+from app.services.subscription_service import SubscriptionService, problem
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
@@ -32,11 +32,14 @@ def get_organization_service(db: Session = Depends(get_db)):
 # Vérifier si un utilisateur possède une adhésion active
 # dans une organisation donnée
 def get_active_membership(db: Session, user_id: int, organization_id: int):
-    return db.query(OrganizationMember).filter(
+    membership = db.query(OrganizationMember).filter(
         OrganizationMember.user_id == user_id,
         OrganizationMember.organization_id == organization_id,
         OrganizationMember.is_active.is_(True)
     ).first()
+    if membership is not None:
+        SubscriptionService(db, organization_id).require_operational(membership)
+    return membership
 
 
 # GET /organizations/
@@ -58,22 +61,17 @@ def list_organizations(
             .all()
         )
 
-    # Un utilisateur normal consulte uniquement ses organisations
-    return (
-        db.query(Organization)
-        .join(
-            OrganizationMember,
-            OrganizationMember.organization_id == Organization.id
-        )
-        .filter(
-            OrganizationMember.user_id == actor.id,
-            OrganizationMember.is_active.is_(True),
-            Organization.is_active.is_(True)
-        )
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+    memberships = db.query(OrganizationMember).join(Organization).filter(
+        OrganizationMember.user_id == actor.id,
+        OrganizationMember.is_active.is_(True), Organization.is_active.is_(True),
+    ).order_by(OrganizationMember.organization_id).all()
+    visible = []
+    for membership in memberships:
+        SubscriptionService(db, membership.organization_id).effective()
+        db.refresh(membership)
+        if not membership.quota_suspended:
+            visible.append(membership.organization)
+    return visible[skip:skip + limit]
 
 
 # GET /organizations/{organization_id}

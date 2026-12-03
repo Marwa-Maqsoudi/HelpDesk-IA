@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 
 import pytest
 
@@ -227,7 +228,7 @@ def test_owner_cannot_add_second_active_member(db_session):
     creer_adhesion(db_session, first_member.id, organization.id, "member")
     db_session.commit()
 
-    with pytest.raises(ValueError, match="déjà un Member actif"):
+    with pytest.raises(HTTPException, match="agent_quota_reached"):
         OrganizationMemberService.add_member(
             db_session, owner.id, organization.id, second_member.id, "member"
         )
@@ -238,7 +239,7 @@ def test_owner_cannot_add_second_active_member(db_session):
     assert [membership.user_id for membership in active_members] == [first_member.id]
 
 
-def test_inactive_global_member_still_reserves_active_membership(db_session):
+def test_inactive_global_member_does_not_use_an_operational_place(db_session):
     organization = creer_organisation(db_session)
     owner = creer_utilisateur(db_session, "owner@test.com")
     inactive_user = creer_utilisateur(db_session, "inactive-member@test.com")
@@ -247,11 +248,11 @@ def test_inactive_global_member_still_reserves_active_membership(db_session):
     creer_adhesion(db_session, owner.id, organization.id, "owner")
     membership = creer_adhesion(db_session, inactive_user.id, organization.id, "member")
 
-    with pytest.raises(ValueError, match="déjà un Member actif"):
-        OrganizationMemberService.add_member(
-            db_session, owner.id, organization.id, replacement.id, "member"
-        )
-
+    created = OrganizationMemberService.add_member(
+        db_session, owner.id, organization.id, replacement.id, "member"
+    )
+    assert created.user_id == replacement.id
+    assert created.quota_suspended is False
     assert membership.is_active is True
 
 
@@ -300,7 +301,7 @@ def test_cannot_reactivate_member_when_another_member_is_active(db_session):
     )
     db_session.commit()
 
-    with pytest.raises(ValueError, match="déjà un Member actif"):
+    with pytest.raises(HTTPException, match="agent_quota_reached"):
         OrganizationMemberService.add_member(
             db_session, owner.id, organization.id, old_member.id, "member"
         )
@@ -481,7 +482,12 @@ def test_admin_can_deactivate_member(db_session):
 
 
 def test_admin_cannot_deactivate_another_admin(db_session):
+    from app.services.subscription_service import SubscriptionService
+
     organization = creer_organisation(db_session)
+    owner = creer_utilisateur(db_session, "billing-owner@test.com")
+    creer_adhesion(db_session, owner.id, organization.id, "owner")
+    SubscriptionService(db_session, organization.id).pay(owner.id, "upgrade", "success", "admin-permission")
     admin = creer_utilisateur(db_session, "admin@test.com")
     other_admin = creer_utilisateur(db_session, "other-admin@test.com")
 
@@ -700,7 +706,7 @@ def test_owner_cannot_promote_admin_when_member_slot_is_occupied(db_session):
     creer_adhesion(db_session, member.id, organization.id, "member")
     db_session.commit()
 
-    with pytest.raises(ValueError, match="déjà un Member actif"):
+    with pytest.raises(HTTPException, match="agent_quota_reached"):
         OrganizationMemberService.update_member_role(
             db_session, owner.id, organization.id, admin.id, "member"
         )

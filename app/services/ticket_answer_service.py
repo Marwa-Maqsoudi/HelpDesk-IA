@@ -1,3 +1,4 @@
+from app.services.subscription_service import SubscriptionService, problem
 """Permission checks and atomic review decisions for ticket answers."""
 
 from sqlalchemy import select
@@ -39,6 +40,7 @@ class TicketAnswerService:
         membership = self.db.scalar(query.execution_options(populate_existing=True))
         if membership is None or (write and membership.role != "member"):
             raise HTTPException(403, "Adhésion ou rôle insuffisant.")
+        SubscriptionService(self.db, self.organization_id).require_operational(membership)
         ticket = get_ticket_by_id(self.db, self.ticket_id, self.organization_id, lock=write)
         if ticket is None:
             raise HTTPException(404, "Ticket introuvable.")
@@ -101,7 +103,7 @@ class TicketAnswerService:
                 .join(KnowledgeDocument, KnowledgeDocument.id == KnowledgeChunk.document_id)
                 .where(
                     KnowledgeDocument.organization_id == self.organization_id,
-                    KnowledgeDocument.is_active.is_(True), KnowledgeDocument.status == "ready",
+                    KnowledgeDocument.is_active.is_(True), KnowledgeDocument.quota_suspended.is_(False), KnowledgeDocument.status == "ready",
                     KnowledgeChunk.id.in_(source_ids),
                 )
             ))

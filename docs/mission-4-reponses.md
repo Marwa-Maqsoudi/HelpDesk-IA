@@ -61,7 +61,7 @@ Pour les statistiques futures, les taux d'acceptation, correction et rejet parta
 - Groupe modèle et stockage. Modèles, migration, service de validation, schémas et routes. Message proposé `feat: historiser les propositions et décisions de support`.
 - Groupe génération. Fournisseur local, worker, orchestration et évaluation. Dépend de la recherche et du runtime Ollama. Message proposé `feat: générer des propositions sourcées en local`.
 
-La génération réelle et la validation de bout en bout restent ouvertes. Les réponses finales sont enregistrées pour les agents. La communication client est prévue en phase 11.
+La génération réelle et la validation de bout en bout restent ouvertes. Les réponses finales sont enregistrées pour les agents. L’interface de traitement est prévue en phase 12.
 
 
 ## Évaluation expérimentale du modèle génératif

@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.organization_member import OrganizationMember
+from app.models.user import User
 
 
 ACTIVE_MEMBER_UNIQUE_INDEX = "uq_one_active_member_per_organization"
@@ -14,10 +15,12 @@ def get_active_members(
     organization_id: int,
     exclude_membership_id: int | None = None,
 ) -> list[OrganizationMember]:
-    statement = select(OrganizationMember).where(
+    statement = select(OrganizationMember).join(User, User.id == OrganizationMember.user_id).where(
         OrganizationMember.organization_id == organization_id,
         OrganizationMember.role == "member",
         OrganizationMember.is_active.is_(True),
+        OrganizationMember.quota_suspended.is_(False),
+        User.is_active.is_(True),
     )
     if exclude_membership_id is not None:
         statement = statement.where(

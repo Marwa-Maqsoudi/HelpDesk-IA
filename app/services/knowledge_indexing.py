@@ -13,6 +13,7 @@ from app.ai.retrieval.embeddings import encode_texts, load_embedder
 from app.ai.retrieval.extraction import DocumentContentError, extract_text
 from app.ai.retrieval.storage import KnowledgeStorage
 from app.database import SessionLocal
+from app.services.subscription_service import SubscriptionService
 from app.models.knowledge import KnowledgeChunk, KnowledgeDocument
 from app.models.organization import Organization
 from app.repositories.knowledge_repository import get_document
@@ -50,10 +51,13 @@ def enqueue_index(organization_id: int, document_id: int) -> None:
 def index_document(organization_id: int, document_id: int) -> None:
     attempt = uuid4().hex
     with SessionLocal.begin() as db:
+        organization = db.get(Organization, organization_id, with_for_update=True)
+        if organization is None or not organization.is_active:
+            return
+        SubscriptionService(db, organization_id).effective()
         document = get_document(db, organization_id, document_id, lock=True)
-        organization = db.get(Organization, organization_id)
         if (
-            document is None or organization is None or not organization.is_active
+            document is None or document.quota_suspended
             or document.status not in {"pending", "failed"}
         ):
             return
@@ -80,9 +84,11 @@ def index_document(organization_id: int, document_id: int) -> None:
         embeddings = encode_texts(model, [chunk.text for chunk in chunks])
 
         with SessionLocal.begin() as db:
+            organization = db.get(Organization, organization_id, with_for_update=True)
+            if organization is not None and organization.is_active:
+                SubscriptionService(db, organization_id).effective()
             document = get_document(db, organization_id, document_id, lock=True)
-            organization = db.get(Organization, organization_id)
-            if document is None or document.processing_token != attempt:
+            if document is None or document.quota_suspended or document.processing_token != attempt:
                 return
             if organization is None or not organization.is_active:
                 document.status = "failed"

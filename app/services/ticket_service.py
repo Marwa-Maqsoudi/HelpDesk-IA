@@ -1,12 +1,14 @@
+from app.services.subscription_service import SubscriptionService, problem
 from app.models.organization import Organization
 
 from collections.abc import Callable
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.ticket import Ticket
+from app.models.organization_member import OrganizationMember
 from app.repositories import ticket_repository as repo
 
 from app.schemas.ticket import (
@@ -99,20 +101,35 @@ class TicketService:
                 "cette organisation est inactive."
             )
 
+        subscriptions = SubscriptionService(self.db, organization_id)
+        subscription, _, _ = subscriptions.effective()
         active_members = get_active_members(self.db, organization_id)
         if not active_members:
+            if subscription.agent_selection_required:
+                raise problem("compliance_required", "L’Owner doit sélectionner les agents opérationnels.")
+            if self.db.scalar(select(OrganizationMember.id).join(User).where(
+                OrganizationMember.organization_id == organization_id,
+                OrganizationMember.role == "member", OrganizationMember.is_active.is_(True),
+                User.is_active.is_(False),
+            ).limit(1)) is not None:
+                raise ValueError(
+                    "Impossible de créer le ticket : le compte global du Member est inactif."
+                )
             raise ValueError(
                 "Impossible de créer le ticket : aucun Member actif n'est affecté à cette organisation."
             )
-        if len(active_members) > 1:
-            raise ValueError(
-                "Impossible de créer le ticket : plusieurs Members actifs sont affectés à cette organisation."
-            )
-
+        loads = dict(self.db.execute(
+            select(Ticket.assigned_to, func.count(Ticket.id))
+            .where(
+                Ticket.organization_id == organization_id, Ticket.is_deleted.is_(False),
+                Ticket.status.in_(("open", "pending")),
+            ).group_by(Ticket.assigned_to)
+        ).all())
+        selected = min(active_members, key=lambda member: (loads.get(member.user_id, 0), member.id))
         assigned_member = self.db.execute(
             select(User)
             .where(
-                User.id == active_members[0].user_id,
+                User.id == selected.user_id,
                 User.is_active.is_(True),
             )
             .with_for_update()
@@ -123,11 +140,13 @@ class TicketService:
                 "Impossible de créer le ticket : le compte global du Member est inactif."
             )
 
+        created_at = subscriptions.consume_ticket()
         ticket_data = data.model_dump()
 
         # Valeurs controlees par le backend
         ticket_data.update({
             "organization_id": organization_id,
+            "created_at": created_at,
             "channel": data.channel,
             "status": "open",
             "assigned_to": assigned_member.id,
@@ -288,6 +307,7 @@ class TicketService:
         data: TicketAssign
     ) -> Ticket:
 
+        SubscriptionService(self.db, organization_id).effective()
         ticket = self.get_ticket(
             ticket_id,
             organization_id

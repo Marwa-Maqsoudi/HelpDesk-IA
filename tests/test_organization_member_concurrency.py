@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 import uuid
@@ -101,7 +102,8 @@ def test_concurrent_adds_never_create_two_active_members(member_race_data):
                     "member",
                 )
                 return "added"
-            except ValueError:
+            except HTTPException as error:
+                assert error.detail["code"] == "agent_quota_reached"
                 return "rejected"
 
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -133,7 +135,8 @@ def test_concurrent_member_invitations_leave_one_pending(member_race_data):
                     "member",
                 )
                 return "created"
-            except ValueError:
+            except HTTPException as error:
+                assert error.detail["code"] == "agent_quota_reached"
                 return "rejected"
 
     with ThreadPoolExecutor(max_workers=2) as executor:

@@ -1,0 +1,20 @@
+services:
+  subscription-maintenance:
+    build:
+      context: .
+      dockerfile: Dockerfile.subscriptions
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-helpdesk_ia}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SUBSCRIPTION_POLL_SECONDS: ${SUBSCRIPTION_POLL_SECONDS:-60}
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+    command: ["python", "-m", "app.services.subscription_maintenance"]

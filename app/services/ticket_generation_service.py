@@ -115,6 +115,7 @@ def generate_job(organization_id: int, answer_id: int) -> None:
                 .where(
                     KnowledgeDocument.organization_id == organization_id,
                     KnowledgeDocument.is_active.is_(True),
+                    KnowledgeDocument.quota_suspended.is_(False),
                     KnowledgeDocument.status == "ready",
                     KnowledgeChunk.id.in_([source.chunk_id for source in snapshots]),
                 )

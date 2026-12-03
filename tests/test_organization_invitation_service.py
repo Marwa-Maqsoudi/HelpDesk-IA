@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 
 import hashlib
 from datetime import datetime, timedelta, timezone
@@ -90,7 +91,7 @@ def test_cannot_create_second_pending_member_invitation(db_session):
         db_session, owner.id, organization.id, "first-invite@test.com", "member"
     )
 
-    with pytest.raises(ValueError, match="invitation Member est déjà en attente"):
+    with pytest.raises(HTTPException, match="agent_quota_reached"):
         OrganizationInvitationService.create_invitation(
             db_session, owner.id, organization.id, "second-invite@test.com", "member"
         )
@@ -105,7 +106,7 @@ def test_cannot_invite_member_when_active_member_exists(db_session):
     )
     db_session.commit()
 
-    with pytest.raises(ValueError, match="déjà un Member actif"):
+    with pytest.raises(HTTPException, match="agent_quota_reached"):
         OrganizationInvitationService.create_invitation(
             db_session, owner.id, organization.id, "invite@test.com", "member"
         )
@@ -478,7 +479,7 @@ def test_cannot_accept_member_invitation_when_place_is_occupied(db_session):
     )
     db_session.commit()
 
-    with pytest.raises(ValueError, match="déjà un Member actif"):
+    with pytest.raises(HTTPException, match="agent_quota_reached"):
         OrganizationInvitationService.accept_invitation(
             db_session, invited_user.id, token
         )
@@ -504,7 +505,7 @@ def test_cannot_reactivate_member_invitation_when_place_is_occupied(db_session):
     )
     db_session.commit()
 
-    with pytest.raises(ValueError, match="déjà un Member actif"):
+    with pytest.raises(HTTPException, match="agent_quota_reached"):
         OrganizationInvitationService.accept_invitation(
             db_session, invited_user.id, token
         )

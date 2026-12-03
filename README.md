@@ -40,6 +40,21 @@ Contrairement à un chatbot entièrement autonome, HelpDesk IA adopte une approc
 - Désactivation et réactivation contrôlée des comptes.
 - Notifications par email.
 
+### Abonnements Free et Pro
+
+| Limite | Free | Pro |
+| --- | ---: | ---: |
+| Prix mensuel fictif | 0 MAD | 99 MAD |
+| Tickets par mois UTC | 200 | 10 000 |
+| Documents opérationnels | 20 | 500 |
+| Owner | 1 | 1 |
+| Admins opérationnels | 1 | 5 |
+| Agents opérationnels | 1 | 20 |
+| Classification, RAG et réponses assistées | Inclus | Inclus |
+| Capacité de tableau de bord | Standard | Avancée |
+
+Toutes les organisations démarrent en Free. Le paiement Pro est une simulation académique. Le renouvellement est manuel et les ressources excédentaires peuvent être suspendues à échéance. La configuration de la maintenance et les vérifications figurent dans le [bilan de la phase 11](docs/mission-5-abonnements.md).
+
 ### Gestion des tickets
 
 - Création et consultation des tickets.
@@ -467,6 +482,7 @@ Ces mécanismes constituent une première base de sécurité. Un audit complet r
 | [Mission 2 — Recherche documentaire](docs/mission-2-recherche.md) | Base de connaissances et RAG |
 | [Mission 3 — Classification](docs/mission-3-classification.md) | Modèles de Machine Learning |
 | [Mission 4 — Génération des réponses](docs/mission-4-reponses.md) | Ollama et validation humaine |
+| [Mission 5 — Abonnements Free et Pro](docs/mission-5-abonnements.md) | Paiements simulés, quotas, échéances et notifications |
 | [Intégration technique](docs/integration-phases-7-10.md) | Architecture, résultats et limites |
 
 ## État d'avancement
@@ -478,8 +494,8 @@ Ces mécanismes constituent une première base de sécurité. Un audit complet r
 | 8 | Base de connaissances et RAG | Implémentée |
 | 9 | Classification automatique | Implémentée |
 | 10 | Génération assistée des réponses | Implémentée |
-| 11 | Frontend et interfaces utilisateur | À venir |
-| 12 | Abonnements Free et Pro | À venir |
+| 11 | Abonnements Free et Pro | Backend implémenté, validation PostgreSQL et Mailpit à réaliser |
+| 12 | Frontend et interfaces utilisateur | À venir |
 | 13 | Tests, sécurité et qualité | À venir |
 | 14 | Documentation et livrable final | À venir |
 
@@ -498,7 +514,6 @@ La validation complète de bout en bout du backend reste à réaliser.
 
 - Développement d'une interface utilisateur moderne.
 - Tableaux de bord adaptés aux différents rôles.
-- Gestion des abonnements Free et Pro.
 - Amélioration des performances de recherche documentaire.
 - Renforcement de la classification multilingue.
 - Comparaison de différents modèles de langage.

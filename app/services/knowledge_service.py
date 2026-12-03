@@ -1,3 +1,4 @@
+from app.services.subscription_service import SubscriptionService, problem
 """Authorize tenant knowledge operations, then manage indexing and retrieval."""
 
 from datetime import datetime, timedelta, timezone
@@ -30,7 +31,7 @@ class KnowledgeService:
         self.organization_id = organization_id
 
     def authorize(self, *, manage: bool = False) -> None:
-        org = self.db.get(Organization, self.organization_id, with_for_update=manage)
+        org = self.db.get(Organization, self.organization_id, populate_existing=True, with_for_update=True)
         actor = self.db.get(User, self.actor_id, populate_existing=True, with_for_update=manage)
         if org is None:
             raise HTTPException(404, "Organisation introuvable.")
@@ -46,6 +47,7 @@ class KnowledgeService:
         membership = self.db.scalar(statement.execution_options(populate_existing=True))
         if membership is None or (manage and membership.role not in {"owner", "admin"}):
             raise HTTPException(403, "Adhésion ou rôle insuffisant.")
+        SubscriptionService(self.db, self.organization_id).require_operational(membership)
 
     def list_documents(self, status: str | None, skip: int, limit: int):
         self.authorize()
@@ -73,6 +75,7 @@ class KnowledgeService:
         if duplicate is not None:
             raise HTTPException(409, "Ce document existe déjà dans cette organisation.")
 
+        SubscriptionService(self.db, self.organization_id).check_document()
         storage = indexing.storage()
         key = storage.save(self.organization_id, file_type, content)
         try:
@@ -100,6 +103,8 @@ class KnowledgeService:
 
     def reprocess(self, document_id: int) -> KnowledgeDocument:
         document = self.get_document(document_id, manage=True)
+        if document.quota_suspended:
+            raise problem("document_suspended", "Document suspendu par quota.")
         updated = document.updated_at
         if updated.tzinfo is None:
             updated = updated.replace(tzinfo=timezone.utc)
@@ -126,6 +131,7 @@ class KnowledgeService:
 
     def search(self, question: str, limit: int, *, truncate: bool = False) -> list[KnowledgeSearchPassage]:
         self.authorize()
+        self.db.commit()
         model_path, model_id = indexing.model_settings()
         try:
             model = load_embedder(model_path)
@@ -143,6 +149,9 @@ class KnowledgeService:
             raise HTTPException(503, str(error)) from error
 
         self.authorize()
+        subscription, _, _ = SubscriptionService(self.db, self.organization_id).effective()
+        if subscription.document_selection_required:
+            raise problem("compliance_required", "L’Owner doit sélectionner les documents opérationnels.")
         threshold = float(os.environ.get("KNOWLEDGE_MIN_SCORE", "0.45"))
         rows = repository.search_chunks(self.db, self.organization_id, vector, model_id, limit, threshold)
         return [

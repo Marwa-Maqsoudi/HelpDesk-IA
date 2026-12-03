@@ -56,6 +56,7 @@ class KnowledgeDocument(Base):
     storage_key: Mapped[str] = mapped_column(String(40), unique=True)
     checksum: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(10), default="pending")
+    quota_suspended: Mapped[bool] = mapped_column(default=False, server_default=text('false'))
     processing_token: Mapped[str | None] = mapped_column(String(32))
     error_message: Mapped[str | None] = mapped_column(String(500))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)

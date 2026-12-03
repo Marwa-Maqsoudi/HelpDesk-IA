@@ -259,6 +259,7 @@ def is_user_member_of_organization(
     query = select(OrganizationMember.id).where(
         OrganizationMember.user_id == user_id,
         OrganizationMember.organization_id == organization_id,
+        OrganizationMember.quota_suspended.is_(False),
         OrganizationMember.is_active.is_(True)
     )
 
@@ -274,6 +275,7 @@ def get_active_membership(
     query = select(OrganizationMember).where(
         OrganizationMember.user_id == user_id,
         OrganizationMember.organization_id == organization_id,
+        OrganizationMember.quota_suspended.is_(False),
         OrganizationMember.is_active.is_(True)
     )
 

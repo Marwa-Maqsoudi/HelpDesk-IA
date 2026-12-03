@@ -86,6 +86,6 @@ Après application de la migration sur la base isolée, ouvrir Swagger à `/docs
 
 ## M–N. Décision métier et progression
 
-La réactivation par invitation est limitée aux futures désactivations volontaires des comptes ordinaires, selon la décision validée. Un seul Member actif par organisation reste autorisé. Les abonnements et équipes d'agents qui nécessitent plusieurs Members devront faire évoluer cette règle après validation métier.
+La réactivation par invitation est limitée aux futures désactivations volontaires des comptes ordinaires, selon la décision validée. La phase 11 remplace la contrainte fixe par un plafond de membres opérationnels selon l’offre. Free permet un Agent et Pro jusqu’à vingt. La politique de réactivation globale et les règles par organisation sont décrites dans le [bilan des abonnements](mission-5-abonnements.md).
 
 Le [tableau de progression global](integration-phases-7-10.md#progression) suit les quatre missions.

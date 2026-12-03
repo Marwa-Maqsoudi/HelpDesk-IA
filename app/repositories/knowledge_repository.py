@@ -35,6 +35,7 @@ def search_chunks(
         .where(
             KnowledgeDocument.organization_id == organization_id,
             KnowledgeDocument.is_active.is_(True),
+            KnowledgeDocument.quota_suspended.is_(False),
             KnowledgeDocument.status == "ready",
             KnowledgeChunk.embedding_model == model_id,
             score >= min_score,

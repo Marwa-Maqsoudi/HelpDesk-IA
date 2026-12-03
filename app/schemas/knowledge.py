@@ -16,6 +16,7 @@ class KnowledgeDocumentResponse(BaseModel):
     filename: str
     file_type: Literal["pdf", "md"]
     file_size: int
+    quota_suspended: bool = False
     status: DocumentStatus
     error_message: str | None
     created_at: datetime

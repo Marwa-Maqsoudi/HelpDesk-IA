@@ -28,6 +28,7 @@ class OrganizationMemberResponse(BaseModel):
     organization_id: int
     role: Literal["owner", "admin", "member"]
     joined_at: datetime
+    quota_suspended: bool = False
     is_active: bool
     
 class OrganizationOwnershipTransferResponse(BaseModel):

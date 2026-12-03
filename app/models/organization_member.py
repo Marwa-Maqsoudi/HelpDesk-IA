@@ -51,14 +51,9 @@ class OrganizationMember(Base):
             postgresql_where=text("role = 'owner'"),
             sqlite_where=text("role = 'owner'"),
         ),
-        # Preserve inactive membership history while limiting active Members.
-        Index(
-            "uq_one_active_member_per_organization",
-            "organization_id",
-            unique=True,
-            postgresql_where=text("role = 'member' AND is_active IS TRUE"),
-            sqlite_where=text("role = 'member' AND is_active IS 1"),
-        ),
+        Index("ix_organization_members_quota", "organization_id", "role",
+              postgresql_where=text("is_active AND NOT quota_suspended"),
+              sqlite_where=text("is_active AND NOT quota_suspended")),
     )
 
 
@@ -99,6 +94,8 @@ class OrganizationMember(Base):
         server_default=text("true"),  #server_default:Donne automatiquement True à is_active côté PostgreSQL
         nullable=False
     )
+
+    quota_suspended: Mapped[bool] = mapped_column(default=False, server_default=text('false'))
 
     # Relations
     user: Mapped["User"] = relationship(

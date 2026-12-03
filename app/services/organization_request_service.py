@@ -1,4 +1,4 @@
-
+from app.services.subscription_service import SubscriptionService
 import logging
 import re
 import unicodedata
@@ -238,6 +238,7 @@ class OrganizationRequestService:
             request.status = "approved"
             request.reviewed_by = platform_admin_id
             request.reviewed_at = datetime.now(timezone.utc)
+            SubscriptionService(self.db, organization.id).initialize(datetime.now(timezone.utc))
             request.organization_id = organization.id
             request.applicant_password_hash = None
             self.db.commit()

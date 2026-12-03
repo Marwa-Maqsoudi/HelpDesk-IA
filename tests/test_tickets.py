@@ -175,17 +175,26 @@ def test_refuser_ticket_sans_member_actif(db, organizations, ticket_data):
     assert db.scalar(select(func.count()).select_from(Ticket)) == 0
 
 
-def test_refuser_ticket_si_plusieurs_members_actifs(db, organizations, ticket_data):
+def test_pro_assigne_agent_le_moins_charge(db, organizations, ticket_data):
+    from app.models.subscription import Subscription
+    from app.services.subscription_service import next_month, now_utc
+
     organization = organizations[0]
-    db.execute(text("DROP INDEX uq_one_active_member_per_organization"))
+    now = now_utc()
+    db.add(Subscription(organization_id=organization.id, plan_code="pro",
+                        starts_at=now, ends_at=next_month(now), cancel_at_end=False))
+    agents = []
     for email in ("member-one@example.com", "member-two@example.com"):
         member = creer_utilisateur(db, email)
         creer_membership(db, member, organization)
+        agents.append(member.id)
+    db.commit()
 
-    with pytest.raises(ValueError, match="plusieurs Members actifs"):
-        TicketService(db).create_ticket(organization.id, ticket_data)
-
-    assert db.scalar(select(func.count()).select_from(Ticket)) == 0
+    service = TicketService(db)
+    first = service.create_ticket(organization.id, ticket_data)
+    second = service.create_ticket(organization.id, ticket_data)
+    third = service.create_ticket(organization.id, ticket_data)
+    assert [first.assigned_to, second.assigned_to, third.assigned_to] == [agents[0], agents[1], agents[0]]
 
 
 def test_refuser_ticket_si_compte_global_du_member_inactif(
