@@ -1,0 +1,181 @@
+# Phase 12A · A1 — Contrats REST
+
+## Routes enregistrées
+
+L’OpenAPI de FastAPI généré en mémoire à `bd0a34e` contient **76 opérations métiers sur 65 chemins**. La dernière colonne renvoie à l’implémentation et indique l’adaptation frontend. Les erreurs métier sont relevées dans le code, puisque l’OpenAPI n’en déclare pas systématiquement les réponses. S’ajoutent 422 pour les entrées invalides et 401 si le JWT requis manque ou est invalide.
+
+**Rôles**. A = Agent (`member`), AA = Agent affecté, O = Owner, AO = Admin ou Owner, M = adhésion active opérationnelle tenant, M+ = incluant l’adhésion suspendue en lecture minimale, S = Super Admin (`is_platform_admin`), Compte = utilisateur interne actif. Les règles visibles sont les règles actuelles. Les tableaux sont groupés par domaine.
+
+### Authentification
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `POST /auth/login` | Connexion interne OAuth2 Password | sans JWT · Public | — / formulaire OAuth2 username/password | 200 TokenResponse | 401 | global, aucun tenant client | [login](../../app/controllers/auth_controller.py#L22) · Envoyer formulaire, ajouter limites et refresh |
+
+### Utilisateurs internes
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GET /users/` | Lister les comptes internes | JWT · S | — / — | 200 UserResponse[] | 403 | global, aucun tenant client | [get_all_users](../../app/controllers/user_controller.py#L143) · Pagination à prévoir |
+| `POST /users/` | Créer un compte interne | JWT · S | — / UserCreate | 201 UserResponse | 403/409 | global, aucun tenant client | [create_user](../../app/controllers/user_controller.py#L61) · Aucun usage pour Client externe |
+| `GET /users/{user_id}` | Profil d’un compte interne | JWT · S ou soi | user_id (path) / — | 200 UserResponse | 403/404 | global, aucun tenant client | [get_user_by_id](../../app/controllers/user_controller.py#L85) · Ajouter contexte capacités via autre route |
+| `PATCH /users/{user_id}` | Éditer le profil du compte | JWT · S ou soi | user_id (path) / UserUpdate | 200 UserResponse | 403/404 | global, aucun tenant client | [update_user](../../app/controllers/user_controller.py#L164) · Compatible avec validation d’email à préciser |
+| `DELETE /users/{user_id}` | Désactivation logique du compte | JWT · S ou soi | user_id (path) / — | 200 UserResponse | 400/403 | global, aucun tenant client | [deactivate_user](../../app/controllers/user_controller.py#L230) · Audit et impacts organisations |
+| `GET /users/email/{email}` | Rechercher un compte interne | JWT · S | email (path) / — | 200 UserResponse | 403/404 | global, aucun tenant client | [get_user_by_email](../../app/controllers/user_controller.py#L115) · Éviter PII dans les logs d’accès |
+| `PATCH /users/{user_id}/password` | Remplacer le mot de passe | JWT · Soi | user_id (path) / UserPasswordChange | 200 UserResponse | 400/403 | global, aucun tenant client | [change_password](../../app/controllers/user_controller.py#L197) · Révoquer sessions P0 |
+| `PATCH /users/{user_id}/activate` | Réactiver un compte interne sous règles tenant | JWT · S | user_id (path) / — | 200 UserResponse | 400/403 | global, aucun tenant client | [activate_user](../../app/controllers/user_controller.py#L261) · Ajouter audit |
+
+### Organisations
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GET /organizations/` | Organisations accessibles ou actives pour S | JWT · M/S | skip (query), limit (query) / — | 200 OrganizationResponse[] | 403 | organisations admises par rôle | [list_organizations](../../app/controllers/organization_controller.py#L48) · Séparer du futur annuaire public |
+| `GET /organizations/{organization_id}` | Métadonnées et contact du tenant | JWT · M/S | organization_id (path) / — | 200 OrganizationResponse | 403/404 | tenant path | [get_organization](../../app/controllers/organization_controller.py#L80) · DTO séparé du portail public |
+| `PATCH /organizations/{organization_id}` | Éditer le profil et logo_url | JWT · O | organization_id (path) / OrganizationUpdate | 200 OrganizationResponse | 400/403/404 | tenant path | [update_organization](../../app/controllers/organization_controller.py#L108) · Gérer logos et capacités |
+| `PATCH /organizations/{organization_id}/deactivate` | Désactiver l’organisation | JWT · O/S | organization_id (path) / — | 200 OrganizationResponse | 400/403/404 | tenant path | [deactivate_organization](../../app/controllers/organization_controller.py#L149) · Ajouter réactivation et audit |
+
+### Demandes d’organisation
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `POST /organization-requests/` | Soumettre une demande tenant | JWT · Compte | — / OrganizationRequestCreate | 201 OrganizationRequestResponse | 400 | demandeur ou plateforme | [create_organization_request](../../app/controllers/organization_request_controller.py#L36) · Compatible formulaire interne |
+| `POST /organization-requests/visitor` | Soumettre une demande visiteur | sans JWT · Public | — / VisitorOrganizationRequestCreate | 202 JSON non typé | 409/429 | demandeur ou plateforme | [submit_visitor_request](../../app/controllers/organization_request_controller.py#L52) · La demande n’est pas un ticket externe |
+| `GET /organization-requests/mine` | Demandes du demandeur courant | JWT · Compte | — / — | 200 OrganizationRequestResponse[] | — | demandeur ou plateforme | [list_my_requests](../../app/controllers/organization_request_controller.py#L68) · Compatible |
+| `GET /organization-requests/pending` | Demandes en attente | JWT · S | — / — | 200 OrganizationRequestResponse[] | 403 | demandeur ou plateforme | [list_pending_requests](../../app/controllers/organization_request_controller.py#L84) · Pagination et audit souhaitables |
+| `POST /organization-requests/{request_id}/approve` | Approuver et créer organisation, Owner et Free | JWT · S | request_id (path) / — | 200 OrganizationRequestResponse | 400/403/404 | demandeur ou plateforme | [approve_request](../../app/controllers/organization_request_controller.py#L93) · Compatible |
+| `POST /organization-requests/{request_id}/reject` | Refuser avec motif | JWT · S | request_id (path) / OrganizationRequestReject | 200 OrganizationRequestResponse | 400/403/404 | demandeur ou plateforme | [reject_request](../../app/controllers/organization_request_controller.py#L111) · Compatible |
+
+### Membres
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `POST /organizations/{organization_id}/members/` | Ajouter un compte existant, Admin ne peut ajouter qu’un Agent | JWT · AO | organization_id (path) / OrganizationMemberCreate | 201 OrganizationMemberResponse | 400/403/409 | tenant path | [add_member](../../app/controllers/organization_member_controller.py#L36) · Compatible sous quotas |
+| `GET /organizations/{organization_id}/members/` | Lister les adhésions actives | JWT · M | organization_id (path) / — | 200 OrganizationMemberResponse[] | 403/404 | tenant path | [get_members](../../app/controllers/organization_member_controller.py#L71) · Historique des inactifs absent |
+| `GET /organizations/{organization_id}/members/{user_id}` | Consulter l’adhésion d’un utilisateur | JWT · M | organization_id (path), user_id (path) / — | 200 OrganizationMemberResponse | 403/404 | tenant path | [get_membership](../../app/controllers/organization_member_controller.py#L103) · Scope tenant |
+| `PATCH /organizations/{organization_id}/members/{user_id}/role` | Modifier rôle Admin/Agent | JWT · O | organization_id (path), user_id (path) / OrganizationMemberUpdate | 200 OrganizationMemberResponse | 400/403/409 | tenant path | [update_member_role](../../app/controllers/organization_member_controller.py#L137) · Ajouter audit |
+| `PATCH /organizations/{organization_id}/members/{user_id}/deactivate` | Désactiver une adhésion, Owner protégé | JWT · AO | organization_id (path), user_id (path) / — | 200 OrganizationMemberResponse | 400/403 | tenant path | [deactivate_member](../../app/controllers/organization_member_controller.py#L173) · Ajouter audit |
+| `POST /organizations/{organization_id}/members/transfer-ownership` | Transférer la propriété sous quota | JWT · O | organization_id (path) / OrganizationOwnershipTransfer | 200 OrganizationOwnershipTransferResponse | 400/403/409 | tenant path | [transfer_ownership](../../app/controllers/organization_member_controller.py#L207) · Ajouter audit |
+
+### Invitations
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `POST /organizations/{organization_id}/invitations` | Créer et envoyer une invitation | JWT · O | organization_id (path) / OrganizationInvitationCreate | 201 OrganizationInvitationResponse | 400/403/409/503 | tenant path | [create_invitation](../../app/controllers/organization_invitation_controller.py#L43) · Distinguer admission et livraison |
+| `GET /organizations/{organization_id}/invitations` | Lister les invitations du tenant | JWT · AO | organization_id (path) / — | 200 OrganizationInvitationResponse[] | 403/404 | tenant path | [get_invitations](../../app/controllers/organization_invitation_controller.py#L110) · Compatible |
+| `POST /invitations/accept` | Accepter l’invitation pour le compte courant | JWT · Compte + jeton | — / OrganizationInvitationAccept | 200 OrganizationMemberResponse | 400/403/409/410 | tenant dérivé de l’invitation | [accept_invitation](../../app/controllers/organization_invitation_controller.py#L142) · Jeton lié au tenant et à l’adresse |
+| `POST /invitations/register` | Inscription par invitation | sans JWT · Public + jeton | — / InvitationRegistration | 201 OrganizationMemberResponse | 400/403/409/410/429 | tenant dérivé de l’invitation | [register_from_invitation](../../app/controllers/organization_invitation_controller.py#L176) · Échange navigateur sécurisé |
+| `POST /invitations/reactivate` | Vérifier et réactiver un compte éligible | sans JWT · Public + jeton | — / InvitationReactivation | 200 OrganizationMemberResponse | 400/403/409/410/429 | tenant dérivé de l’invitation | [reactivate_from_invitation](../../app/controllers/organization_invitation_controller.py#L192) · Échange navigateur sécurisé |
+| `PATCH /organizations/{organization_id}/invitations/{invitation_id}/revoke` | Révoquer une invitation | JWT · O | organization_id (path), invitation_id (path) / — | 200 OrganizationInvitationResponse | 400/403 | tenant path | [revoke_invitation](../../app/controllers/organization_invitation_controller.py#L216) · Compatible |
+| `POST /organizations/{organization_id}/invitations/{invitation_id}/resend` | Renvoyer avec délai et quota | JWT · O | organization_id (path), invitation_id (path) / — | 200 OrganizationInvitationResponse | 400/403/409/503 | tenant path | [resend_invitation](../../app/controllers/organization_invitation_controller.py#L247) · État de livraison séparé |
+
+### Tickets et classification
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `POST /tickets/` | Création et mise en file si Redis configuré | sans JWT · Public | organization_id (query) / TicketCreate | 201 TicketResponse | 400/409 | organisation query | [create_ticket](../../app/controllers/ticket_controller.py#L107) · Remplacer la projection publique |
+| `GET /tickets/` | Liste et filtres | JWT · M | organization_id (query), status (query), urgency (query), category (query), language (query), channel (query), assigned_to (query), search (query), skip (query), limit (query) / — | 200 TicketResponse[] | 403/404 | organisation query | [get_tickets](../../app/controllers/ticket_controller.py#L160) · Affectation Agent à imposer |
+| `GET /tickets/deleted` | Archives | JWT · M | organization_id (query), skip (query), limit (query) / — | 200 TicketResponse[] | 403/404 | organisation query | [get_deleted_tickets](../../app/controllers/ticket_controller.py#L135) · Restreindre aux fonctions autorisées |
+| `GET /tickets/{ticket_id}` | Détail | JWT · M | ticket_id (path), organization_id (query) / — | 200 TicketResponse | 403/404 | organisation query + ticket lié | [get_ticket](../../app/controllers/ticket_controller.py#L205) · Affectation Agent à imposer |
+| `PUT /tickets/{ticket_id}` | Édition, y compris identifiants déclaratifs et corrections IA | JWT · A | ticket_id (path), organization_id (query) / TicketUpdate | 200 TicketResponse | 400/403/404 | organisation query + ticket lié | [update_ticket](../../app/controllers/ticket_controller.py#L235) · Affectation et version requises |
+| `DELETE /tickets/{ticket_id}` | Archive si closed | JWT · AO | ticket_id (path), organization_id (query) / — | 200 TicketResponse | 403/404/409 | organisation query + ticket lié | [delete_ticket](../../app/controllers/ticket_controller.py#L376) · Journaliser la transition |
+| `PATCH /tickets/{ticket_id}/status` | Écriture du statut | JWT · A | ticket_id (path), organization_id (query) / TicketStatusUpdate | 200 TicketResponse | 403/404 | organisation query + ticket lié | [update_ticket_status](../../app/controllers/ticket_controller.py#L267) · Graphe et affectation à imposer |
+| `PATCH /tickets/{ticket_id}/assign` | Affecter un Agent actif du tenant | JWT · AO | ticket_id (path), organization_id (query) / TicketAssign | 200 TicketResponse | 400/403/404 | organisation query + ticket lié | [assign_ticket](../../app/controllers/ticket_controller.py#L299) · Tracer et gérer les conflits |
+| `PATCH /tickets/{ticket_id}/response` | Réponse manuelle héritée et historisée | JWT · A | ticket_id (path), organization_id (query) / TicketFinalResponseUpdate | 200 TicketResponse | 403/404 | organisation query + ticket lié | [update_final_response](../../app/controllers/ticket_controller.py#L344) · P0, contrôle d’affectation neutralisé |
+| `PATCH /tickets/{ticket_id}/restore` | Restaurer une archive | JWT · AO | ticket_id (path), organization_id (query) / — | 200 TicketResponse | 403/404 | organisation query + ticket lié | [restore_ticket](../../app/controllers/ticket_controller.py#L414) · Journaliser et tester le statut |
+| `POST /tickets/{ticket_id}/classify` | Relance de classification | JWT · AA | ticket_id (path), organization_id (query) / — | 202 TicketResponse | 403/404/409 | organisation query + ticket lié | [classify_again](../../app/controllers/ticket_controller.py#L439) · Compatible avec états asynchrones |
+| `GET /tickets/{ticket_id}/classification` | Dernier résultat et état | JWT · M | ticket_id (path), organization_id (query) / — | 200 JSON non typé | 403/404 | organisation query + ticket lié | [get_classification](../../app/controllers/ticket_controller.py#L459) · Typer et scoper à l’affectation |
+| `GET /tickets/{ticket_id}/retrieval` | Passages pertinents pour le ticket | JWT · M | ticket_id (path), organization_id (query), limit (query) / — | 200 KnowledgeSearchPassage[] | 403/404/409/503 | organisation query + ticket lié | [retrieve_for_ticket](../../app/controllers/ticket_controller.py#L472) · Scoper à l’affectation |
+
+### Génération et révision
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `POST /tickets/{ticket_id}/answers/generate` | Nouvelle proposition asynchrone | JWT · AA | ticket_id (path), organization_id (query) / — | 202 TicketAnswerResponse | 403/404 | organisation query + ticket lié | [generate_answer](../../app/controllers/ticket_answer_controller.py#L30) · Ajouter identité de tentative |
+| `POST /tickets/{ticket_id}/answers/manual` | Réponse manuelle historisée | JWT · AA | ticket_id (path), organization_id (query) / ManualAnswer | 201 TicketAnswerResponse | 403/404 | organisation query + ticket lié | [manual_answer](../../app/controllers/ticket_answer_controller.py#L37) · Distinguer enregistrement et publication externe |
+| `GET /tickets/{ticket_id}/answers` | Historique des propositions | JWT · M | ticket_id (path), skip (query), limit (query), organization_id (query) / — | 200 TicketAnswerResponse[] | 403/404 | organisation query + ticket lié | [list_answers](../../app/controllers/ticket_answer_controller.py#L43) · Scoper lecteur Agent |
+| `GET /tickets/{ticket_id}/answers/{answer_id}` | Proposition avec sources | JWT · M | answer_id (path), ticket_id (path), organization_id (query) / — | 200 TicketAnswerResponse | 403/404 | organisation query + ticket lié | [get_answer](../../app/controllers/ticket_answer_controller.py#L48) · Scoper lecteur Agent |
+| `POST /tickets/{ticket_id}/answers/{answer_id}/accept` | Accepter une proposition | JWT · AA | answer_id (path), ticket_id (path), organization_id (query) / AnswerNote ou null | 200 TicketAnswerResponse | 403/404/409 | organisation query + ticket lié | [accept_answer](../../app/controllers/ticket_answer_controller.py#L53) · Préserver revue, distinguer publication |
+| `POST /tickets/{ticket_id}/answers/{answer_id}/correct` | Corriger une proposition | JWT · AA | answer_id (path), ticket_id (path), organization_id (query) / CorrectAnswer | 200 TicketAnswerResponse | 403/404/409 | organisation query + ticket lié | [correct_answer](../../app/controllers/ticket_answer_controller.py#L58) · Préserver revue et sécuriser format |
+| `POST /tickets/{ticket_id}/answers/{answer_id}/reject` | Rejeter une proposition | JWT · AA | answer_id (path), ticket_id (path), organization_id (query) / AnswerNote ou null | 200 TicketAnswerResponse | 403/404/409 | organisation query + ticket lié | [reject_answer](../../app/controllers/ticket_answer_controller.py#L63) · Compatible avec Copilot |
+| `GET /tickets/{ticket_id}/answers/{answer_id}/reviews` | Consulter la revue | JWT · M | answer_id (path), ticket_id (path), organization_id (query) / — | 200 AnswerReviewResponse[] | 403/404 | organisation query + ticket lié | [get_reviews](../../app/controllers/ticket_answer_controller.py#L68) · Scoper lecteur Agent |
+
+### Documents et recherche RAG
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `POST /organizations/{organization_id}/knowledge/documents` | Importer PDF/Markdown | JWT · AO | organization_id (path) / multipart file | 202 KnowledgeDocumentResponse | 403/404/409/413 | tenant path | [upload_document](../../app/controllers/knowledge_controller.py#L35) · Polling, états de file |
+| `GET /organizations/{organization_id}/knowledge/documents` | Liste documentaire avec état | JWT · M | organization_id (path), status (query), skip (query), limit (query) / — | 200 KnowledgeDocumentResponse[] | 403/404 | tenant path | [list_documents](../../app/controllers/knowledge_controller.py#L49) · Compatible gestion documentaire |
+| `GET /organizations/{organization_id}/knowledge/documents/{document_id}` | Métadonnées du document | JWT · M | document_id (path), organization_id (path) / — | 200 KnowledgeDocumentResponse | 403/404 | tenant path | [get_document](../../app/controllers/knowledge_controller.py#L57) · Compatible sans URL privée |
+| `DELETE /organizations/{organization_id}/knowledge/documents/{document_id}` | Désactivation logique | JWT · AO | document_id (path), organization_id (path) / — | 204 vide | 403/404 | tenant path | [disable_document](../../app/controllers/knowledge_controller.py#L62) · Compatible gestion documentaire |
+| `POST /organizations/{organization_id}/knowledge/documents/{document_id}/reprocess` | Relancer l’indexation | JWT · AO | document_id (path), organization_id (path) / — | 202 KnowledgeDocumentResponse | 403/404/409 | tenant path | [reprocess_document](../../app/controllers/knowledge_controller.py#L67) · Polling et erreurs métier |
+| `POST /organizations/{organization_id}/knowledge/search` | Recherche vectorielle | JWT · M | organization_id (path) / KnowledgeSearchRequest | 200 KnowledgeSearchPassage[] | 403/404/409/503 | tenant path | [search](../../app/controllers/knowledge_controller.py#L72) · Préserver pour usages autorisés |
+
+### Offres, paiements et administration
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GET /plans` | Catalogue des plans | sans JWT · Public | — / — | 200 PlanResponse[] | — | global, aucun tenant client | [plans](../../app/controllers/subscription_controller.py#L28) · Compatible |
+| `GET /plans/{code}` | Détails d’un plan par code | sans JWT · Public | code (path) / — | 200 PlanResponse | 404 | global, aucun tenant client | [plan_detail](../../app/controllers/subscription_controller.py#L33) · Compatible |
+| `GET /organizations/{organization_id}/subscription` | Période, plan et suspension | JWT · M+/S | organization_id (path) / — | 200 SubscriptionResponse | 403/404 | tenant path | [subscription_detail](../../app/controllers/subscription_controller.py#L54) · Compatible |
+| `GET /organizations/{organization_id}/subscription/usage` | Consommation et plafonds | JWT · M+/S | organization_id (path) / — | 200 UsageResponse | 403/404 | tenant path | [subscription_usage](../../app/controllers/subscription_controller.py#L61) · Compatible |
+| `GET /organizations/{organization_id}/subscription/history` | Historique, filtre par événement | JWT · O/S | organization_id (path), skip (query), limit (query), event (query) / — | 200 HistoryResponse[] | 403/404 | tenant path | [subscription_history](../../app/controllers/subscription_controller.py#L71) · Compatible |
+| `GET /organizations/{organization_id}/subscription/payments` | Transactions, filtre par résultat | JWT · O/S | organization_id (path), skip (query), limit (query), status (query) / — | 200 PaymentResponse[] | 403/404 | tenant path | [subscription_payments](../../app/controllers/subscription_controller.py#L88) · Reçu absent |
+| `POST /organizations/{organization_id}/subscription/upgrade` | Simuler un passage à Pro | JWT · O | organization_id (path), Idempotency-Key (header) / PaymentRequest | 200 PaymentResponse | 403/404/409 | tenant path | [upgrade](../../app/controllers/subscription_controller.py#L107) · Checkout sans données bancaires |
+| `POST /organizations/{organization_id}/subscription/renew` | Simuler un renouvellement | JWT · O | organization_id (path), Idempotency-Key (header) / PaymentRequest | 200 PaymentResponse | 403/404/409 | tenant path | [renew](../../app/controllers/subscription_controller.py#L112) · Checkout sans données bancaires |
+| `POST /organizations/{organization_id}/subscription/cancel` | Programmer la fin de période | JWT · O | organization_id (path) / — | 200 SubscriptionResponse | 403/404/409 | tenant path | [cancel](../../app/controllers/subscription_controller.py#L126) · Compatible |
+| `POST /organizations/{organization_id}/subscription/resume` | Retirer l’annulation | JWT · O | organization_id (path) / — | 200 SubscriptionResponse | 403/404/409 | tenant path | [resume](../../app/controllers/subscription_controller.py#L131) · Compatible |
+| `GET /organizations/{organization_id}/subscription/compliance` | Résumé, candidats détaillés pour Owner uniquement | JWT · M+/S | organization_id (path) / — | 200 ComplianceResponse | 403/404 | tenant path | [compliance](../../app/controllers/subscription_controller.py#L136) · Compatible assistant |
+| `PUT /organizations/{organization_id}/subscription/member-selection` | Choisir Admins et Agents opérationnels | JWT · O | organization_id (path) / MemberSelection | 200 UsageResponse | 403/404/422 | tenant path | [member_selection](../../app/controllers/subscription_controller.py#L159) · Compatible assistant |
+| `PUT /organizations/{organization_id}/subscription/document-selection` | Choisir documents opérationnels | JWT · O | organization_id (path) / DocumentSelection | 200 UsageResponse | 403/404/422 | tenant path | [document_selection](../../app/controllers/subscription_controller.py#L172) · Compatible assistant |
+| `GET /admin/subscriptions` | Liste plateforme, filtre par plan | JWT · S | skip (query), limit (query), plan (query) / — | 200 SubscriptionResponse[] | 403 | global, aucun tenant client | [admin_list](../../app/controllers/subscription_controller.py#L182) · Lecture seule |
+| `GET /admin/subscriptions/{organization_id}` | Détail abonnement d’une organisation | JWT · S | organization_id (path) / — | 200 SubscriptionResponse | 403/404 | organisation cible, droit global | [admin_detail](../../app/controllers/subscription_controller.py#L197) · Lecture seule |
+
+### Accueil et santé
+
+| Opération | Objectif | Auth et rôle | Paramètres / requête | Succès / réponse | Erreurs principales | Scope | Source et frontend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GET /` | Réponse d’accueil API | sans JWT · Public | — / — | 200 JSON non typé | — | global, aucun tenant client | [accueil](../../app/main.py#L74) · Aucun écran métier |
+| `GET /health` | Disponibilité minimale de FastAPI | sans JWT · Public | — / — | 200 JSON non typé | — | global, aucun tenant client | [verifier_etat](../../app/main.py#L82) · Conserver sonde publique minimale |
+
+FastAPI enregistre également `GET/HEAD /openapi.json`, `/docs`, `/docs/oauth2-redirect` et `/redoc`. Ces routes de framework publiques servent OpenAPI et les interfaces techniques. Elles ne créent aucune ressource. Leur exposition en production doit être décidée séparément.
+
+## Contrats à ajouter ou formaliser
+
+Ces routes sont **proposées**. Les noms et détails destinés à la UI seront gelés après décision métier, dans les missions identifiées. Chaque contrat privé doit vérifier la capacité serveur et l’organisation issue de la route ou de la ressource. Les ID fournis ne constituent jamais une preuve d’autorisation.
+
+| Mission | Méthode et chemin cibles | Auth, entrée, sortie et erreurs |
+| --- | --- | --- |
+| A2 | `GET /public/organizations` | Public. `q`, `cursor`, `limit` bornés → page `PublicOrganization` active, stable, sans contact interne. 400/429. |
+| A2 | `GET /public/organizations/{slug}` | Public. Slug validé → nom, slug, type, description publiable et logo géré. 404 uniforme pour absent/inactif. |
+| A2 | `POST /public/organizations/{slug}/tickets` | Public. `{email,subject,description,name?,locale}` et clé de déduplication si retenue → 202 accusé uniforme. 422, 429. Aucun ID interne et canal fixé au serveur. |
+| A2 | `POST /public/ticket-confirmations` | Jeton dédié dans le corps. Confirme le dépôt une seule fois et réserve le quota uniquement avec le ticket. 200/202, 409 quota, 410 générique. |
+| A2 | `POST /public/ticket-tracking/exchange` | Jeton dédié dans le corps → session de suivi à portée d’un ticket et courte durée. 401/410 sans détails d’existence, 429. |
+| A2/A3 | `GET /public/ticket-tracking/current` | Session de suivi → `PublicTicket {reference,status,created_at,events,published_response?}`. Événements publics et horodatés. 401/404. |
+| A2 | `POST /public/ticket-tracking/recovery` | `{slug,email,reference?}` selon politique approuvée → 202 uniforme, rotation par email si éligible et 429. |
+| A2 | `PUT /organizations/{organization_id}/logo` | Owner. Multipart image bornée, réencodée → référence publique gérée. 403/404/413/422. URL du portail dérivée du slug. |
+| A2/B3 | `GET /auth/me`, `POST /auth/refresh`, `POST /auth/logout` | Profils, capacités tenant et informations de session avec le mécanisme approuvé. 401/403. Rotation, révocation et protection CSRF si cookie. |
+| A3 | `GET /tickets/{ticket_id}/events` avec `organization_id` | Membre habilité et Agent affecté pour lecture Agent. `cursor,limit` → événements internes filtrés, acteur minimal. 403/404. |
+| A3 | Formaliser `PATCH /tickets/{ticket_id}/status` et `.../assign` | JWT et capacité requise. Version attendue, motif si nécessaire, événement horodaté. 409 conflit ou transition interdite. |
+| A3 | `POST /tickets/{ticket_id}/answers/{answer_id}/publish` | Agent affecté, réponse révisée ou manuelle conforme → version publiée. Idempotence, 403/404/409. Distinguer visibilité client et revue de proposition. |
+| A3 | Formaliser `GET /tickets/{ticket_id}/classification` et `GET /tickets/{ticket_id}/processing` | Agent affecté ou superviseur habilité. Enum de traitements, tentative et dates, résultats éventuellement nuls, erreur courte, possibilité de relance. 403/404/409. |
+| A4 | `GET /organizations/{organization_id}/statistics`, `GET /me/ticket-statistics` | JWT, rôle et plan pour les indicateurs avancés, identité courante pour stats personnelles. Fenêtre UTC et filtres bornés → agrégats, dénominateurs et dates. 403/404/422. |
+| A4 | `GET /admin/statistics` | S. Fenêtre et filtres validés → agrégats sans contenu ni identité client. 403/422. |
+| A4 | `GET /organizations/{organization_id}/exports/{format}`, `GET /admin/exports/{format}` | Rôle/plan ou S pour agrégats plateforme. Format CSV/PDF et filtres en liste blanche. 403/404/422. Pas d’adresses ni textes privés dans les exports plateforme. |
+| A4 | `GET /organizations/{organization_id}/subscription/payments/{payment_id}/receipt` | O, et S seulement si cette lecture est validée. Données tenant, référence et montant immuable, mention simulée. `application/pdf`, 403/404. |
+| A5 | `GET /notifications`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all` | Destinataire courant. Cursor, limite, unread et éventuel tenant. `{items,next_cursor,unread_count}`, action idempotente, 404 uniforme hors destinataire. |
+| A6 | `GET /admin/monitoring` | S. Statuts available/unavailable/degraded/unknown, checked_at, latence agrégée et code court. 403. Aucune URL interne ou stack trace. |
+| A6 | `GET /admin/audit-events`, `GET /admin/memberships` | S. Paginés, filtres d’organisation, action/rôle, période et état. DTO spécialisés et minimaux. 403/422. |
+| A6 | `POST /admin/organizations/{organization_id}/activate` | S, motif et conditions de réactivation validées. Événement d’audit et organisation minimale. 403/404/409. |
+
+Les notifications client passent par les événements publics et le mail vérifié. Le centre In-App concerne les comptes connectés. Le polling utilise un curseur stable, ralentit en arrière-plan et reprend après focus. L’annuaire, le suivi et les réponses publiques ont des DTO distincts. Les écrans Admin/Owner limitent la connaissance à la gestion des documents, tandis que le service RAG reste disponible selon le rôle.
+
+## Règles d’intégration frontend
+
+- Générer les types TypeScript à partir de l’OpenAPI, puis vérifier les contrats d’erreur qui ne sont pas déclarés. L’API actuelle alterne `detail` texte, objet métier et tableau pour 422, dont `loc`, `type` et `msg`. Prévoir une normalisation côté client et un futur format `{code,message,fields?,request_id?}`. Ne pas afficher les diagnostics du serveur.
+- Axios envoie les identifiants en respectant chemin et query. La création de ticket historique utilise `organization_id` query. Le profil, les rôles et capacités sont mis à jour lors d’un changement de tenant. Les clés TanStack Query comportent l’utilisateur, le tenant et les filtres. Purger le cache privé au logout et entre deux identités externes.
+- Connexion existante en formulaire URL-encoded avec champ `username` pour l’email. Enclencher au plus un refresh concurrent si ce mécanisme est approuvé. Préférer même origine, sinon CORS explicite. Ne jamais enregistrer les jetons dans les logs ou dans des clés de cache et ne pas les conserver dans localStorage.
+- `TicketCreate` demande nom, email, sujet, description et accepte un canal. `TicketResponse` contient données demandeur, attribution, champs IA et dates. Les DTO publics proposés n’en héritent pas. Les statuts actuels sont open/pending/resolved/closed et les états de génération/révision sont indépendants. Conserver les valeurs inconnues et nulles dans l’affichage de l’IA.
+- Prix `Decimal` sérialisé en chaîne et devise MAD. Checkout envoie uniquement `result` et un `Idempotency-Key` gardé pour le rejeu du même essai. Un 200 avec `status=failed` est un échec métier enregistré. L’assistant de conformité utilise les identifiants d’adhésion/document, et les erreurs de quota en 409 servent à actualiser les droits.
+- Pour les listes à offset actuelles, conserver `skip` et `limit` et représenter l’absence de total. Pour les nouveaux flux, cursor opaque. Dates ISO-8601 UTC à stocker et format local à afficher. Pour l’éditeur, utiliser texte échappé tant que le format enrichi n’est pas filtré côté serveur.
+
+Voir [l’audit](audit-backend.md) et [la feuille de route](implementation-roadmap.md).
