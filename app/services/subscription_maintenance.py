@@ -1,4 +1,5 @@
-from app.services.public_portal_mail import poll_portal_mail
+from app.services.ticket_pipeline import poll_ticket_processing
+from app.services.public_portal_mail import poll_portal_mail, poll_ticket_notices
 """Poll durable subscription work. Business events commit before delivery."""
 
 from datetime import timedelta
@@ -86,9 +87,12 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     interval = max(10, int(os.environ.get("SUBSCRIPTION_POLL_SECONDS", "60")))
     while True:
-        try:
-            run_once()
-            poll_portal_mail(SessionLocal)
-        except Exception:
-            logger.exception("Échec du cycle de maintenance des abonnements.")
+        for task in (run_once, poll_portal_mail, poll_ticket_processing, poll_ticket_notices):
+            try:
+                if task is run_once:
+                    task()
+                else:
+                    task(SessionLocal)
+            except Exception:
+                logger.exception("Échec de la maintenance (%s).", task.__name__)
         sleep(interval)

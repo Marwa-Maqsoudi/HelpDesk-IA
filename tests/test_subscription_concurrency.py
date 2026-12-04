@@ -195,3 +195,39 @@ def test_concurrent_external_confirmation_debits_once(quota_tenant, monkeypatch)
         verify_test_database(db)
         assert db.scalar(select(func.count(Ticket.id)).where(Ticket.organization_id == organization_id)) == 1
         assert db.scalar(select(MonthlyUsage.tickets).where(MonthlyUsage.organization_id == organization_id)) == 1
+
+
+def test_concurrent_publication_creates_one_snapshot_and_notice(quota_tenant):
+    from app.models.ticket_workflow import TicketEvent, TicketNotice, TicketPublication
+    from app.services.ticket_answer_service import TicketAnswerService
+
+    organization_id, (_owner, agent, *_others) = quota_tenant
+    with SessionLocal.begin() as db:
+        verify_test_database(db)
+        db.add(OrganizationMember(organization_id=organization_id, user_id=agent, role="member"))
+        ticket = Ticket(
+            organization_id=organization_id, assigned_to=agent, status="in_progress", channel="form",
+            requester_name="Synthetic", requester_email="client@example.org", subject="Publication race",
+            description="Fixture for a concurrency test on the isolated database.",
+        )
+        db.add(ticket)
+        db.flush()
+        ticket_id = ticket.id
+    with SessionLocal() as db:
+        verify_test_database(db)
+        service = TicketAnswerService(db, organization_id, ticket_id, agent)
+        answer_id = service.manual("Validated test content.")[0].id
+        service.validate(answer_id)
+        expected_version = service.ticket().business_version
+
+    def publish(db, _index):
+        return TicketAnswerService(db, organization_id, ticket_id, agent).publish(answer_id, expected_version=expected_version).id
+
+    left, right = race(publish)
+    assert left == right and isinstance(left, int)
+    with SessionLocal() as db:
+        verify_test_database(db)
+        assert db.scalars(select(TicketPublication.id).where(TicketPublication.ticket_id == ticket_id)).one() == left
+        assert db.scalars(select(TicketNotice.audience).join(TicketEvent).where(
+            TicketEvent.ticket_id == ticket_id, TicketEvent.kind == "published",
+        )).one() == "client"

@@ -54,7 +54,7 @@ def classify_job(organization_id: int, ticket_id: int, run_id: str) -> None:
         ticket = get_ticket_by_id(db, ticket_id, organization_id, lock=True)
         org = db.get(Organization, organization_id)
         if (
-            ticket is None or ticket.classification_run != run_id
+            ticket is None or ticket.status not in {"pending", "in_progress"} or ticket.classification_run != run_id
             or ticket.classification_status not in {"pending", "failed"}
         ):
             return
@@ -78,7 +78,7 @@ def classify_job(organization_id: int, ticket_id: int, run_id: str) -> None:
 
     with SessionLocal.begin() as db:
         ticket = get_ticket_by_id(db, ticket_id, organization_id, lock=True)
-        if ticket is None or ticket.classification_run != run_id:
+        if ticket is None or ticket.status not in {"pending", "in_progress"} or ticket.classification_run != run_id:
             return
         org = db.get(Organization, organization_id)
         if org is None or not org.is_active or (ticket.subject, ticket.description) != (subject, description):

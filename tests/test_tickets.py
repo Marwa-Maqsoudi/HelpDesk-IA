@@ -155,7 +155,7 @@ def test_creer_ticket_organisation_active(
     assert ticket.organization_id == active_organization.id
     assert ticket.requester_name == "Client Test"
     assert ticket.requester_email == "client@example.com"
-    assert ticket.status == "open"
+    assert ticket.status == "pending"
     assert ticket.channel == channel
     assert ticket.assigned_to == member.id
     assert ticket.is_deleted is False
@@ -407,10 +407,10 @@ def test_modifier_ticket(db, ticket_a_affecter):
     updated = service.update_ticket(
         ticket.id,
         organization.id,
-        TicketUpdate(subject="Nouveau sujet"),
+        TicketUpdate(category="support"),
     )
 
-    assert updated.subject == "Nouveau sujet"
+    assert updated.category == "support"
     assert updated.organization_id == organization.id
 
 

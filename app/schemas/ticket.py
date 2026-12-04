@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 # Valeurs autorisées
-TicketStatus = Literal["open", "pending", "resolved", "closed"]
+TicketStatus = Literal["pending", "in_progress", "resolved", "closed"]
 TicketUrgency = Literal["low", "medium", "high", "critical"]
 TicketChannel = Literal["form", "api", "email"]
 
@@ -25,23 +25,18 @@ class TicketCreate(BaseModel):
 
 # Modification des informations du ticket
 class TicketUpdate(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    requester_name: str | None = Field(default=None, min_length=1, max_length=150)
-    requester_email: EmailStr | None = None
-
-    subject: str | None = Field(default=None, min_length=1, max_length=255)
-    description: str | None = Field(default=None, min_length=1)
-
-    category: str | None = None
-    intent: str | None = None
+    category: str | None = Field(None, max_length=100)
+    intent: str | None = Field(None, max_length=100)
     urgency: TicketUrgency | None = None
-    language: str | None = None
+    language: str | None = Field(None, max_length=30)
 
 
 # Modification du statut
 class TicketStatusUpdate(BaseModel):
     status: TicketStatus
+    reason: str | None = Field(None, max_length=1000)
 
 
 # Affectation à un agent
@@ -59,6 +54,7 @@ class TicketFinalResponseUpdate(BaseModel):
 # Réponse de l'API
 class TicketResponse(BaseModel):
     id: int
+    business_version: int
     organization_id: int
     assigned_to: int | None
 

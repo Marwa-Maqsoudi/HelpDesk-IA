@@ -92,7 +92,7 @@ def test_public_directory_is_allowlisted_and_stable(portal):
     assert client.get("/public/organizations/org-3").json() == client.get("/public/organizations/absent").json()
 
 
-@pytest.mark.parametrize(("slug", "assigned", "status"), [("org-1", None, "pending"), ("org-2", 2, "open")])
+@pytest.mark.parametrize(("slug", "assigned", "status"), [("org-1", None, "pending"), ("org-2", 2, "pending")])
 def test_confirm_atomic_admission_and_replay(portal, slug, assigned, status):
     client, sessions = portal
     token = deposit(client, sessions, slug)

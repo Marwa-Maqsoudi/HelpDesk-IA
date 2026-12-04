@@ -174,7 +174,7 @@ Les notifications client passent par les événements publics et le mail vérifi
 - Générer les types TypeScript à partir de l’OpenAPI, puis vérifier les contrats d’erreur qui ne sont pas déclarés. L’API actuelle alterne `detail` texte, objet métier et tableau pour 422, dont `loc`, `type` et `msg`. Prévoir une normalisation côté client et un futur format `{code,message,fields?,request_id?}`. Ne pas afficher les diagnostics du serveur.
 - Axios envoie les identifiants en respectant chemin et query. La création de ticket historique utilise `organization_id` query. Le profil, les rôles et capacités sont mis à jour lors d’un changement de tenant. Les clés TanStack Query comportent l’utilisateur, le tenant et les filtres. Purger le cache privé au logout et entre deux identités externes.
 - Connexion existante en formulaire URL-encoded avec champ `username` pour l’email. Enclencher au plus un refresh concurrent si ce mécanisme est approuvé. Préférer même origine, sinon CORS explicite. Ne jamais enregistrer les jetons dans les logs ou dans des clés de cache et ne pas les conserver dans localStorage.
-- `TicketCreate` demande nom, email, sujet, description et accepte un canal. `TicketResponse` contient données demandeur, attribution, champs IA et dates. Les DTO publics proposés n’en héritent pas. Les statuts actuels sont open/pending/resolved/closed et les états de génération/révision sont indépendants. Conserver les valeurs inconnues et nulles dans l’affichage de l’IA.
+- `TicketCreate` demande nom, email, sujet, description et accepte un canal. `TicketResponse` contient données demandeur, attribution, champs IA et dates. Les DTO publics proposés n’en héritent pas. Les statuts après A3 sont pending/in_progress/resolved/closed et les états de génération/révision sont indépendants. Conserver les valeurs inconnues et nulles dans l’affichage de l’IA.
 - Prix `Decimal` sérialisé en chaîne et devise MAD. Checkout envoie uniquement `result` et un `Idempotency-Key` gardé pour le rejeu du même essai. Un 200 avec `status=failed` est un échec métier enregistré. L’assistant de conformité utilise les identifiants d’adhésion/document, et les erreurs de quota en 409 servent à actualiser les droits.
 - Pour les listes à offset actuelles, conserver `skip` et `limit` et représenter l’absence de total. Pour les nouveaux flux, cursor opaque. Dates ISO-8601 UTC à stocker et format local à afficher. Pour l’éditeur, utiliser texte échappé tant que le format enrichi n’est pas filtré côté serveur.
 
@@ -182,4 +182,45 @@ Voir [l’audit](audit-backend.md) et [la feuille de route](implementation-roadm
 
 ## Mise à jour après A2
 
-Le tableau A1 demeure le relevé du commit d’audit. A2 livre les neuf opérations publiques et d’upload listées dans le [contrat A2](mission-a2-public-portal.md#api-livrée). Le dépôt historique `POST /tickets/` exige désormais JWT et adhésion opérationnelle, retourne 202 et requiert la même confirmation que le portail. `GET /tickets/` accepte `unassigned=true` pour Owner/Admin. `PATCH /organizations/{organization_id}` expose `public_description` et le logo est modifié via multipart dédié. Le changement de mot de passe rend le JWT antérieur invalide. Les projets A3–A6 inscrits plus haut restent des contrats cibles, y compris la publication externe des réponses.
+Le tableau A1 demeure le relevé du commit d’audit. A2 livre les neuf opérations publiques et d’upload listées dans le [contrat A2](mission-a2-public-portal.md#api-livrée). Le dépôt historique `POST /tickets/` exige désormais JWT et adhésion opérationnelle, retourne 202 et requiert la même confirmation que le portail. `GET /tickets/` accepte `unassigned=true` pour Owner/Admin. `PATCH /organizations/{organization_id}` expose `public_description` et le logo est modifié via multipart dédié. Le changement de mot de passe rend le JWT antérieur invalide. Les contrats effectivement livrés en A3 sont détaillés ci-dessous. Les projets A4–A6 restent des contrats cibles.
+
+## Contrats livrés en A3
+
+Les routes privées utilisent un JWT et `organization_id` en query. Un Agent opérationnel ne voit que ses tickets. Admin et Owner voient les tickets et archives du tenant. Les statuts sont `pending`, `in_progress`, `resolved` et `closed`. Un Agent peut ouvrir le détail d’une archive qui lui reste affectée. La liste `GET /tickets/deleted` est réservée à Admin et Owner.
+
+| Méthode et URL | Requête et accès | Réponse et erreurs |
+|---|---|---|
+| `PATCH /tickets/{id}/assign` | Admin/Owner, `{assigned_to}` vers un Agent opérationnel du tenant | 200 `TicketResponse`, 403 rôle, 404 périmètre, 409 ticket inactif, 422 destinataire inéligible |
+| `PATCH /tickets/{id}/status` | `{status, reason?}`. Agent affecté pour démarrer, Agent affecté ou superviseur pour clôturer, superviseur et motif pour rouvrir | 200 `TicketResponse`, 409 `invalid_transition`, 422 `reason_required` |
+| `DELETE /tickets/{id}` | Admin/Owner, `reason` en query, ticket clôturé | 200 `TicketResponse`, 403 `archive_forbidden`, 409 `archive_conflict`, 422 motif |
+| `PATCH /tickets/{id}/restore` | Admin/Owner, archive clôturée | 200 `TicketResponse`, 403/404/409 |
+| `GET /tickets/{id}/events` | Lecture privée, `cursor=0`, `limit=50` (1–100) | 200 `{items,next_cursor}`, tri croissant par ID exclusif. Chaque événement contient ID, tenant, ticket, type, horodatage, acteur, détails et visibilité. 403/404/422 |
+| `GET /tickets/{id}/processing` | Lecture privée | 200 `{state,stage,attempts,result,error_code,due_at}`, ou `{state:"skipped",result:"not_scheduled"}`. 403/404 |
+| `POST /tickets/{id}/processing/retry` | Ticket actif avec Agent opérationnel, accès privé | 202 même DTO, 409 `processing_conflict` ou `processing_ineligible`. Reprise de l’étape enregistrée |
+| `POST /tickets/{id}/answers/manual` | Agent affecté, `{text}` ou `{content}` | 201 `TicketAnswerResponse`, brouillon privé, 403/404/422 |
+| `POST /tickets/{id}/answers/{answer_id}/validate` | Agent affecté, cycle actif, brouillon manuel ou proposition acceptée/corrigée | 200 `TicketAnswerResponse`, 403/404/409 `answer_not_validatable`. Rejeu stable |
+| `POST /tickets/{id}/answers/{answer_id}/publish` | Agent affecté, sans corps, réponse validée du cycle courant | 200 `{publication_id,published_at}`. Même réponse du même cycle renvoie le même résultat. 403 `publish_forbidden`, 404, 409 `publication_conflict` ou `answer_not_publishable` |
+| `GET /public/ticket-tracking/current` | Session A2 `Tracking-Session` | 200 avec `published_response` et `published_content` issus du dernier instantané, événements publics autorisés. Fonctionne pour les archives. 401 pour une session invalide |
+
+Le type enrichi est un tableau de blocs `{kind,runs}` de type `paragraph`, `ordered_item` ou `unordered_item`. Une séquence contient `text`, les marques facultatives `bold`, `italic` et `underline`, et un lien HTTPS facultatif sans identifiants. Le frontend doit créer des nœuds texte et appliquer uniquement ces marques. La réponse publique est un instantané par cycle. Les événements publics excluent auteurs, notes, scores et sources internes.
+
+Un verrou par organisation puis par ticket sérialise les mutations. La publication vérifie de nouveau l’attribution et la validation dans cette transaction. Les anciennes routes de revue, de classification et de réponse suivent les contrôles A3. En particulier, `PATCH …/response` enregistre un brouillon privé, et `POST …/classify` et `POST …/answers/generate` demandent un traitement différé. Un appel de statut seul ne peut pas résoudre un ticket.
+
+### Révision métier du ticket
+
+`TicketResponse.business_version` est un entier initialisé à 1. Les requêtes suivantes exigent `expected_version` en query, entier ≥ 1, en plus de `organization_id`.
+
+| Mutations | Paramètres ou corps |
+|---|---|
+| `PUT /tickets/{id}` | `TicketUpdate` admet `category`, `intent`, `urgency` et `language`. Une valeur explicite `null` efface le champ. Corps vide ou champs inconnus en 422. |
+| `PATCH /tickets/{id}/assign`, `PATCH /tickets/{id}/status` | Corps habituels. Motif de réouverture maintenu. |
+| `DELETE /tickets/{id}`, `PATCH /tickets/{id}/restore` | L’archivage exige toujours `reason` en query. |
+| `PATCH /tickets/{id}/response`, `POST /tickets/{id}/answers/manual` | Création d’un brouillon privé. Corps habituels. |
+| `POST /tickets/{id}/answers/{answer_id}/{accept,correct,reject,validate,publish}` | Corps habituels. Validation et publication restent distinctes. |
+| `POST /tickets/{id}/classify`, `POST /tickets/{id}/processing/retry`, `POST /tickets/{id}/answers/generate` | Relances, sans corps. La mise en file ne vaut pas publication. |
+
+Une version absente ou invalide renvoie 422. Après le contrôle du périmètre et sous les verrous du ticket, une version divergente renvoie HTTP 409 avec `detail.code = "stale_ticket_version"`. Les contrôles de permissions, de transition et de disponibilité restent applicables. La version augmente lors des mutations métier, notamment des réaffectations automatiques et des relances demandées par un utilisateur. Le passage d’une étape IA à l’autre, les tentatives automatiques et l’enregistrement d’un résultat du worker la laissent inchangée. Une affectation sans changement et une validation déjà enregistrée avec la bonne version la laissent également inchangée. Un rejeu autorisé de la même publication du cycle courant renvoie le même identifiant et le même horodatage même si la version envoyée est celle de la première demande. Le rejeu respecte toujours les droits courants et la disponibilité de la route sur le ticket.
+
+Le frontend capture la version du ticket au moment où l’Agent ou le superviseur ouvre l’action, puis l’envoie avec la décision. Après succès, il utilise la version du `TicketResponse` ou recharge le ticket si la réponse est un DTO de traitement, de réponse ou de publication. À réception de `stale_ticket_version`, il recharge le ticket et ses données liées, conserve la saisie locale et demande de réexaminer la décision avant une nouvelle action. Une actualisation en arrière-plan ne doit pas remplacer la version associée à un formulaire déjà ouvert.
+
+Une correction de classification ou une relance à l’étape de classification renseigne `obsolete_at` sur les propositions IA dépendantes du cycle en cours. Elles restent dans l’historique. Les opérations de revue, validation et publication les refusent avec `409 answer_stale`. Une dépendance RAG qui a changé peut entraîner `409 answer_sources_changed` avant validation ou publication. Les réponses manuelles, les corrections humaines et les instantanés déjà publiés sont conservés.

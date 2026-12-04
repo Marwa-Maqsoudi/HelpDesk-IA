@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, JSON, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -21,6 +21,12 @@ class TicketAnswer(Base):
     ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="RESTRICT"), index=True)
     requested_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     origin: Mapped[str] = mapped_column(String(6))
+    content: Mapped[list | None] = mapped_column(JSON)
+    rag_dependencies: Mapped[list | None] = mapped_column(JSON)
+    obsolete_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    workflow_cycle: Mapped[int | None]
+    validated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     generated_text: Mapped[str | None] = mapped_column(Text)
     generation_status: Mapped[str] = mapped_column(String(10))
     review_status: Mapped[str] = mapped_column(String(10), default="pending")

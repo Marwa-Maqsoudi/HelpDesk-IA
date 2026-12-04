@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 
 import jwt
+from sqlalchemy import select
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -14,6 +15,8 @@ from app.database import Base, get_db as get_user_db
 from app.core.security import JWT_ALGORITHM, JWT_SECRET_KEY, create_access_token
 from app.main import app
 from app.models import Organization, OrganizationMember, Ticket, User
+from app.models.subscription import Subscription
+from app.models.ticket_workflow import TicketEvent
 
 
 @pytest.fixture
@@ -54,7 +57,7 @@ def ticket_routes_client():
             is_active=True,
         )
         for role in (
-            "owner", "admin", "member", "other_member",
+            "owner", "admin", "member", "other_member", "colleague",
             "inactive_account", "inactive_membership",
         )
     }
@@ -86,6 +89,9 @@ def ticket_routes_client():
         )
         for role in ("owner", "admin", "member")
     )
+    now = datetime.now(timezone.utc)
+    db.add(Subscription(organization_id=organizations["alpha"].id, plan_code="pro",
+                        starts_at=now, ends_at=now + timedelta(days=30)))
     db.add_all(memberships)
 
     tickets = {
@@ -96,14 +102,15 @@ def ticket_routes_client():
             subject=f"Ticket {key}",
             description="Description du ticket de test.",
             channel="form",
+            assigned_to=users["other_member" if organization == "beta" else "member"].id,
             status=status,
             is_deleted=deleted,
         )
         for key, organization, status, deleted in (
-            ("open", "alpha", "open", False),
+            ("open", "alpha", "pending", False),
             ("closed", "alpha", "closed", False),
             ("archived", "alpha", "closed", True),
-            ("other_org", "beta", "open", False),
+            ("other_org", "beta", "pending", False),
         )
     }
     db.add_all(tickets.values())
@@ -157,8 +164,9 @@ def select_actor(actor, ids, role):
     actor["user"] = SimpleNamespace(id=ids["users"][role], is_active=True)
 
 
-def ticket_query(ids, organization="alpha"):
-    return f"organization_id={ids['organizations'][organization]}"
+def ticket_query(ids, organization="alpha", *, version=None):
+    query = f"organization_id={ids['organizations'][organization]}"
+    return query if version is None else f"{query}&expected_version={version}"
 
 
 @pytest.mark.parametrize("organization", ["alpha", "inactive"])
@@ -216,7 +224,7 @@ def test_routes_internes_sans_authentification_retournent_401(
     client, _, ids, _ = ticket_routes_client
     app.dependency_overrides.pop(get_current_user)
     path = path.format(
-        query=ticket_query(ids), ticket=ids["tickets"]["closed"]
+        query=ticket_query(ids, version=1), ticket=ids["tickets"]["closed"]
     )
 
     response = client.request(method, path, json=body)
@@ -236,8 +244,11 @@ def test_roles_de_lorganisation_peuvent_consulter_tickets_actifs_et_archives(
 
     assert active.status_code == 200
     assert ids["tickets"]["open"] in [ticket["id"] for ticket in active.json()]
-    assert archived.status_code == 200
-    assert [ticket["id"] for ticket in archived.json()] == [ids["tickets"]["archived"]]
+    if role == "member":
+        assert archived.status_code == 403
+    else:
+        assert archived.status_code == 200
+        assert [ticket["id"] for ticket in archived.json()] == [ids["tickets"]["archived"]]
 
 
 def test_isolation_entre_organisations_et_adhesion_active(ticket_routes_client):
@@ -267,11 +278,11 @@ def test_member_ne_peut_pas_modifier_ticket_d_une_autre_organisation(
     select_actor(actor, ids, "member")
 
     response = client.put(
-        f"/tickets/{ids['tickets']['other_org']}?{ticket_query(ids)}",
-        json={"subject": "Modification interdite"},
+        f"/tickets/{ids['tickets']['other_org']}?{ticket_query(ids, version=1)}",
+        json={"category": "support"},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 404
 
 
 def test_owner_ne_peut_pas_affecter_ticket_d_une_autre_organisation(
@@ -281,11 +292,11 @@ def test_owner_ne_peut_pas_affecter_ticket_d_une_autre_organisation(
     select_actor(actor, ids, "owner")
 
     response = client.patch(
-        f"/tickets/{ids['tickets']['other_org']}/assign?{ticket_query(ids)}",
+        f"/tickets/{ids['tickets']['other_org']}/assign?{ticket_query(ids, version=1)}",
         json={"assigned_to": ids["users"]["member"]},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 404
 
 
 def test_owner_ne_peut_pas_restaurer_ticket_d_une_autre_organisation(
@@ -299,7 +310,7 @@ def test_owner_ne_peut_pas_restaurer_ticket_d_une_autre_organisation(
         db.commit()
 
     response = client.patch(
-        f"/tickets/{ids['tickets']['other_org']}/restore?{ticket_query(ids)}"
+        f"/tickets/{ids['tickets']['other_org']}/restore?{ticket_query(ids, version=1)}"
     )
 
     assert response.status_code == 404
@@ -357,8 +368,8 @@ def test_compte_utilisateur_inactif_retourne_401(ticket_routes_client):
 
 @pytest.mark.parametrize("role", ["owner", "admin"])
 @pytest.mark.parametrize("path,body,method", [
-    ("/tickets/{ticket}", {"subject": "Sujet modifié"}, "PUT"),
-    ("/tickets/{ticket}/status", {"status": "pending"}, "PATCH"),
+    ("/tickets/{ticket}", {"category": "support"}, "PUT"),
+    ("/tickets/{ticket}/status", {"status": "in_progress"}, "PATCH"),
     ("/tickets/{ticket}/response", {"final_response": "Réponse validée"}, "PATCH"),
 ])
 def test_traitement_reserve_au_member(ticket_routes_client, role, path, body, method):
@@ -366,15 +377,15 @@ def test_traitement_reserve_au_member(ticket_routes_client, role, path, body, me
     select_actor(actor, ids, role)
     response = client.request(
         method,
-        f"{path.format(ticket=ids['tickets']['open'])}?{ticket_query(ids)}",
+        f"{path.format(ticket=ids['tickets']['open'])}?{ticket_query(ids, version=1)}",
         json=body,
     )
     assert response.status_code == 403
 
 
 @pytest.mark.parametrize("path,body,method", [
-    ("/tickets/{ticket}", {"subject": "Sujet modifié"}, "PUT"),
-    ("/tickets/{ticket}/status", {"status": "pending"}, "PATCH"),
+    ("/tickets/{ticket}", {"category": "support"}, "PUT"),
+    ("/tickets/{ticket}/status", {"status": "in_progress"}, "PATCH"),
     ("/tickets/{ticket}/response", {"final_response": "Réponse validée"}, "PATCH"),
 ])
 def test_member_peut_traiter_ticket(ticket_routes_client, path, body, method):
@@ -382,7 +393,7 @@ def test_member_peut_traiter_ticket(ticket_routes_client, path, body, method):
     select_actor(actor, ids, "member")
     response = client.request(
         method,
-        f"{path.format(ticket=ids['tickets']['open'])}?{ticket_query(ids)}",
+        f"{path.format(ticket=ids['tickets']['open'])}?{ticket_query(ids, version=1)}",
         json=body,
     )
     assert response.status_code == 200
@@ -390,21 +401,36 @@ def test_member_peut_traiter_ticket(ticket_routes_client, path, body, method):
 
 @pytest.mark.parametrize("role", ["owner", "admin"])
 def test_owner_et_admin_peuvent_affecter_a_un_member_actif(ticket_routes_client, role):
-    client, actor, ids, _ = ticket_routes_client
+    client, actor, ids, sessions = ticket_routes_client
+    tid = ids["tickets"]["open"]
+    member, colleague = (ids["users"][key] for key in ("member", "colleague"))
     select_actor(actor, ids, role)
-    response = client.patch(
-        f"/tickets/{ids['tickets']['open']}/assign?{ticket_query(ids)}",
-        json={"assigned_to": ids["users"]["member"]},
-    )
-    assert response.status_code == 200
-    assert response.json()["assigned_to"] == ids["users"]["member"]
+    path = f"/tickets/{tid}/assign"
+    response = client.patch(f"{path}?{ticket_query(ids, version=1)}", json={"assigned_to": colleague})
+    assert response.status_code == 200, response.text
+    assert response.json()["assigned_to"] == colleague
+    assert response.json()["business_version"] == 2
+    stale = client.patch(f"{path}?{ticket_query(ids, version=1)}", json={"assigned_to": member})
+    assert stale.status_code == 409 and stale.json()["detail"]["code"] == "stale_ticket_version"
+    with sessions() as db:
+        assert db.get(Ticket, tid).assigned_to == colleague
+        event = db.scalars(select(TicketEvent).where(TicketEvent.ticket_id == tid)).one()
+        assert event.kind == "reassigned"
+        assert event.details == {"from": member, "to": colleague}
+
+    select_actor(actor, ids, "member")
+    assert client.get(f"/tickets/{tid}?{ticket_query(ids)}").status_code == 404
+    assert client.get(f"/tickets/{tid}/answers?{ticket_query(ids)}").status_code == 404
+    select_actor(actor, ids, "colleague")
+    assert client.get(f"/tickets/{tid}?{ticket_query(ids)}").status_code == 200
+    assert client.get(f"/tickets/{tid}/answers?{ticket_query(ids)}").status_code == 200
 
 
 def test_member_ne_peut_pas_affecter(ticket_routes_client):
     client, actor, ids, _ = ticket_routes_client
     select_actor(actor, ids, "member")
     response = client.patch(
-        f"/tickets/{ids['tickets']['open']}/assign?{ticket_query(ids)}",
+        f"/tickets/{ids['tickets']['open']}/assign?{ticket_query(ids, version=1)}",
         json={"assigned_to": ids["users"]["other_member"]},
     )
     assert response.status_code == 403
@@ -417,10 +443,10 @@ def test_refuser_destinataire_hors_organisation_ou_inactif(ticket_routes_client,
     client, actor, ids, _ = ticket_routes_client
     select_actor(actor, ids, "owner")
     response = client.patch(
-        f"/tickets/{ids['tickets']['open']}/assign?{ticket_query(ids)}",
+        f"/tickets/{ids['tickets']['open']}/assign?{ticket_query(ids, version=1)}",
         json={"assigned_to": ids["users"][assignee]},
     )
-    assert response.status_code == 400
+    assert response.status_code == 422
 
 
 @pytest.mark.parametrize("role", ["owner", "admin"])
@@ -436,12 +462,12 @@ def test_owner_et_admin_archivent_uniquement_ticket_closed(ticket_routes_client,
         db.commit()
 
     not_closed = client.delete(
-        f"/tickets/{ids['tickets']['open']}?{ticket_query(ids)}"
+        f"/tickets/{ids['tickets']['open']}?{ticket_query(ids, version=1)}&reason=Conservation"
     )
     assert not_closed.status_code == 409
 
     archived = client.delete(
-        f"/tickets/{ids['tickets']['closed']}?{ticket_query(ids)}"
+        f"/tickets/{ids['tickets']['closed']}?{ticket_query(ids, version=1)}&reason=Conservation"
     )
     assert archived.status_code == 200
 
@@ -460,10 +486,10 @@ def test_member_ne_peut_pas_archiver_ou_restaurer(ticket_routes_client):
     client, actor, ids, _ = ticket_routes_client
     select_actor(actor, ids, "member")
     archived = client.delete(
-        f"/tickets/{ids['tickets']['closed']}?{ticket_query(ids)}"
+        f"/tickets/{ids['tickets']['closed']}?{ticket_query(ids, version=1)}&reason=Conservation"
     )
     restored = client.patch(
-        f"/tickets/{ids['tickets']['archived']}/restore?{ticket_query(ids)}"
+        f"/tickets/{ids['tickets']['archived']}/restore?{ticket_query(ids, version=1)}"
     )
     assert archived.status_code == 403
     assert restored.status_code == 403
@@ -474,7 +500,7 @@ def test_owner_et_admin_peuvent_restaurer_ticket_archive(ticket_routes_client, r
     client, actor, ids, testing_session = ticket_routes_client
     select_actor(actor, ids, role)
     response = client.patch(
-        f"/tickets/{ids['tickets']['archived']}/restore?{ticket_query(ids)}"
+        f"/tickets/{ids['tickets']['archived']}/restore?{ticket_query(ids, version=1)}"
     )
     assert response.status_code == 200
     with testing_session() as db:

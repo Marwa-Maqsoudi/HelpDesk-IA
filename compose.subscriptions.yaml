@@ -8,6 +8,7 @@ services:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-helpdesk_ia}
+      REDIS_URL: ${SUBSCRIPTION_REDIS_URL:-redis://redis:6379/0}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       SUBSCRIPTION_POLL_SECONDS: ${SUBSCRIPTION_POLL_SECONDS:-60}

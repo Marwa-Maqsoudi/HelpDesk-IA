@@ -337,6 +337,9 @@ class UserService:
 
                 user.auth_version = (user.auth_version or 0) + 1
                 deactivated_user = self.user_repository.deactivate(user)
+                from app.services.ticket_workflow_service import redistribute
+                for organization_id in sorted(locked_organization_ids):
+                    redistribute(self.db, organization_id)
 
                 self.db.commit()
                 self.db.refresh(deactivated_user)

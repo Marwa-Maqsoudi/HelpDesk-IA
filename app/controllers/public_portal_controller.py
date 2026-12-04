@@ -1,7 +1,7 @@
-import os
+from app.models.ticket_workflow import TicketEvent, TicketPublication
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,7 +14,6 @@ from app.schemas.public_portal import (
 )
 from app.services import public_portal_service as service
 from app.services.subscription_service import problem, utc
-from app.services.ticket_classification_service import enqueue_classification
 
 
 router = APIRouter(prefix="/public", tags=["Public support"])
@@ -48,11 +47,9 @@ def deposit(slug: str, data: DepositRequest, request: Request, db: Database):
 
 
 @router.post("/ticket-confirmations", status_code=201, response_model=Confirmed)
-def confirmation(data: TokenRequest, request: Request, db: Database, background: BackgroundTasks):
+def confirmation(data: TokenRequest, request: Request, db: Database):
     enforce_limit(request, "confirmation", 20)
     tracking, ticket = service.confirm(db, data.token)
-    if ticket.assigned_to is not None and ticket.classification_run and os.environ.get("REDIS_URL"):
-        background.add_task(enqueue_classification, ticket.organization_id, ticket.id, ticket.classification_run)
     return {"reference": tracking.reference}
 
 
@@ -68,10 +65,22 @@ def current(db: Database, tracking_session: Annotated[str | None, Header(max_len
     if tracking_session is None:
         raise problem("tracking_invalid", "Accès invalide ou expiré.", 401)
     tracking, ticket, org = service.current(db, tracking_session)
-    status = {"open": "received", "pending": "received", "resolved": "in_progress", "closed": "closed"}
+    status = {"pending": "received", "in_progress": "in_progress", "resolved": "closed", "closed": "closed"}
+    allowed = ("created", "started", "published", "reopened", "closed")
+    records = db.scalars(select(TicketEvent).where(
+        TicketEvent.ticket_id == ticket.id, TicketEvent.organization_id == org.id,
+        TicketEvent.public.is_(True), TicketEvent.kind.in_(allowed),
+    ).order_by(TicketEvent.id)).all()
+    events = [{"type": row.kind, "at": utc(row.at)} for row in records]
+    if not any(row["type"] == "created" for row in events):
+        events.insert(0, {"type": "created", "at": utc(ticket.created_at)})
+    publication = db.get(TicketPublication, ticket.latest_publication_id) if ticket.latest_publication_id else None
+    if publication and publication.ticket_id != ticket.id:
+        publication = None
     return {"reference": tracking.reference, "organization": service.public_organization(org),
             "status": status[ticket.status], "created_at": utc(ticket.created_at),
-            "events": [{"type": "created", "at": utc(ticket.created_at)}], "published_response": None}
+            "events": events, "published_response": publication.text if publication else None,
+            "published_content": publication.content if publication else None}
 
 
 @router.post("/ticket-tracking/recovery", status_code=202, response_model=Acknowledgement)

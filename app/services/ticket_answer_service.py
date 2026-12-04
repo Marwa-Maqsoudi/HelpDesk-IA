@@ -1,17 +1,17 @@
-from app.services.subscription_service import SubscriptionService, problem
 """Permission checks and atomic review decisions for ticket answers."""
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from fastapi import HTTPException
 
-from app.models.knowledge import KnowledgeChunk, KnowledgeDocument
-from app.models.organization import Organization
-from app.models.organization_member import OrganizationMember
 from app.models.ticket import Ticket
-from app.models.ticket_answer import AnswerReview, TicketAnswer, TicketAnswerSource
-from app.models.user import User
-from app.repositories.ticket_repository import get_ticket_by_id
+from app.models.ticket_answer import AnswerReview, TicketAnswer
+from app.models.ticket_workflow import TicketPublication
+from app.schemas.knowledge import KnowledgeSearchPassage
+from app.services.subscription_service import now_utc, problem
+from app.services.ticket_workflow_service import (
+    ACTIVE, authorized_ticket, event, require_ticket_version, sources_are_current,
+)
 
 
 class TicketAnswerService:
@@ -21,31 +21,13 @@ class TicketAnswerService:
         self.ticket_id = ticket_id
         self.actor_id = actor_id
 
-    def ticket(self, *, write: bool = False, assigned_only: bool = True) -> Ticket:
-        organization = self.db.get(
-            Organization, self.organization_id, populate_existing=True, with_for_update=write
-        )
-        if organization is None:
-            raise HTTPException(404, "Organisation introuvable.")
-        actor = self.db.get(User, self.actor_id, populate_existing=True, with_for_update=write)
-        if not organization.is_active or actor is None or not actor.is_active:
-            raise HTTPException(403, "Organisation ou compte inactif.")
-        query = select(OrganizationMember).where(
-            OrganizationMember.organization_id == self.organization_id,
-            OrganizationMember.user_id == self.actor_id,
-            OrganizationMember.is_active.is_(True),
-        )
-        if write:
-            query = query.with_for_update()
-        membership = self.db.scalar(query.execution_options(populate_existing=True))
-        if membership is None or (write and membership.role != "member"):
-            raise HTTPException(403, "Adhésion ou rôle insuffisant.")
-        SubscriptionService(self.db, self.organization_id).require_operational(membership)
-        ticket = get_ticket_by_id(self.db, self.ticket_id, self.organization_id, lock=write)
-        if ticket is None:
-            raise HTTPException(404, "Ticket introuvable.")
-        if write and assigned_only and ticket.assigned_to != self.actor_id:
-            raise HTTPException(403, "L'agent affecté doit effectuer cette opération.")
+    def ticket(self, *, write: bool = False, expected_version: int | None = None) -> Ticket:
+        ticket, role = authorized_ticket(self.db, self.organization_id, self.ticket_id, self.actor_id,
+                                         archived=not write, lock=write)
+        if write and (role != "member" or ticket.status not in ACTIVE):
+            raise problem("answer_forbidden", "Action réservée à l’Agent sur un ticket actif.", 403)
+        if expected_version is not None:
+            require_ticket_version(ticket, expected_version)
         return ticket
 
     def _answer(self, answer_id: int, *, lock: bool = False) -> TicketAnswer:
@@ -81,7 +63,7 @@ class TicketAnswerService:
     def prepare_generation(self) -> TicketAnswer:
         ticket = self.ticket(write=True)
         answer = TicketAnswer(
-            ticket_id=ticket.id, requested_by=self.actor_id, origin="ai",
+            ticket_id=ticket.id, requested_by=self.actor_id, origin="ai", workflow_cycle=ticket.workflow_cycle,
             generation_status="pending", review_status="pending", language=ticket.language,
         )
         self.db.add(answer)
@@ -89,50 +71,51 @@ class TicketAnswerService:
         self.db.refresh(answer)
         return answer
 
-    def review(self, answer_id: int, decision: str, text: str | None, comment: str | None):
-        ticket = self.ticket(write=True)
+    def _require_current_answer(self, ticket, answer):
+        if answer.workflow_cycle != ticket.workflow_cycle or answer.obsolete_at is not None:
+            raise problem("answer_stale", "Cette proposition est obsolète ou appartient à un autre cycle.")
+
+    def _require_current_sources(self, answer):
+        if answer.rag_dependencies is not None:
+            passages = [KnowledgeSearchPassage.model_validate(snapshot) for snapshot in answer.rag_dependencies]
+            current = sources_are_current(self.db, self.organization_id, passages, check_content=True)
+        else:
+            current = sources_are_current(self.db, self.organization_id, answer.sources)
+        if not current:
+            raise problem("answer_sources_changed", "Les sources ont changé. Générez une nouvelle proposition.")
+
+    def review(self, answer_id: int, decision: str, text: str | None, comment: str | None,
+               *, content=None, expected_version: int | None = None):
+        ticket = self.ticket(write=True, expected_version=expected_version)
         answer = self._answer(answer_id, lock=True)
+        self._require_current_answer(ticket, answer)
         if answer.generation_status != "generated" or answer.review_status != "pending":
             raise HTTPException(409, "Cette proposition ne peut plus être validée.")
         if decision == "corrected" and not text:
             raise HTTPException(422, "Le texte corrigé est obligatoire.")
         if decision in {"accepted", "corrected"}:
-            source_ids = {source.chunk_id for source in answer.sources}
-            valid = set(self.db.scalars(
-                select(KnowledgeChunk.id)
-                .join(KnowledgeDocument, KnowledgeDocument.id == KnowledgeChunk.document_id)
-                .where(
-                    KnowledgeDocument.organization_id == self.organization_id,
-                    KnowledgeDocument.is_active.is_(True), KnowledgeDocument.quota_suspended.is_(False), KnowledgeDocument.status == "ready",
-                    KnowledgeChunk.id.in_(source_ids),
-                )
-            ))
-            if not source_ids or source_ids != valid:
-                raise HTTPException(409, "Les sources ont changé. Générez une nouvelle proposition.")
+            self._require_current_sources(answer)
 
         answer.review_status = decision
+        if decision == "corrected":
+            answer.content = content
         review = AnswerReview(
             ticket_answer_id=answer.id, reviewed_by=self.actor_id, decision=decision,
             corrected_text=text, comment=comment,
         )
         self.db.add(review)
-        if decision in {"accepted", "corrected"}:
-            ticket.final_response = text if decision == "corrected" else answer.generated_text
-            ticket.ai_suggested_response = answer.generated_text
-            ticket.ai_review_status = decision
-            ticket.source_references = [
-                {"chunk_id": source.chunk_id, "document_id": source.document_id}
-                for source in answer.sources
-            ]
+        ticket.business_version += 1
+        event(self.db, ticket, "answer_rejected" if decision == "rejected" else "answer_reviewed",
+              actor=self.actor_id, details={"answer_id": answer.id, "decision": decision})
 
         self.db.commit()
         self.db.refresh(answer)
         return answer
 
-    def manual(self, text: str, *, assigned_only: bool = True) -> tuple[TicketAnswer, Ticket]:
-        ticket = self.ticket(write=True, assigned_only=assigned_only)
+    def manual(self, text: str, *, content=None, expected_version: int | None = None) -> tuple[TicketAnswer, Ticket]:
+        ticket = self.ticket(write=True, expected_version=expected_version)
         answer = TicketAnswer(
-            ticket_id=ticket.id, requested_by=self.actor_id, origin="manual",
+            ticket_id=ticket.id, requested_by=self.actor_id, origin="manual", workflow_cycle=ticket.workflow_cycle, content=content,
             generation_status="generated", review_status="accepted", language=ticket.language,
         )
         self.db.add(answer)
@@ -141,11 +124,63 @@ class TicketAnswerService:
             ticket_answer_id=answer.id, reviewed_by=self.actor_id,
             decision="manual", corrected_text=text,
         ))
-        ticket.final_response = text
-        ticket.ai_suggested_response = None
-        ticket.ai_review_status = None
-        ticket.source_references = None
+        ticket.business_version += 1
+        event(self.db, ticket, "answer_drafted", actor=self.actor_id, details={"answer_id": answer.id})
         self.db.commit()
         self.db.refresh(answer)
         self.db.refresh(ticket)
         return answer, ticket
+
+    def validate(self, answer_id: int, *, expected_version: int | None = None):
+        ticket = self.ticket(write=True, expected_version=expected_version)
+        answer = self._answer(answer_id, lock=True)
+        review = self.db.scalar(select(AnswerReview).where(AnswerReview.ticket_answer_id == answer.id))
+        self._require_current_answer(ticket, answer)
+        if (answer.generation_status != "generated"
+            or review is None or review.decision not in {"manual", "accepted", "corrected"}):
+            raise problem("answer_not_validatable", "Cette réponse ne peut pas être validée.")
+        if review.decision == "accepted":
+            self._require_current_sources(answer)
+        if answer.validated_at is None:
+            ticket.business_version += 1
+            answer.validated_at = now_utc()
+            answer.validated_by = self.actor_id
+            event(self.db, ticket, "answer_validated", actor=self.actor_id, details={"answer_id": answer.id})
+        self.db.commit()
+        return answer
+
+    def publish(self, answer_id: int, *, expected_version: int | None = None):
+        ticket, role = authorized_ticket(self.db, self.organization_id, self.ticket_id, self.actor_id, lock=True)
+        if role != "member":
+            raise problem("publish_forbidden", "Publication réservée à l’Agent affecté.", 403)
+        answer = self._answer(answer_id, lock=True)
+        if ticket.latest_publication_id is not None:
+            previous = self.db.get(TicketPublication, ticket.latest_publication_id)
+            if previous.answer_id == answer.id and previous.cycle == ticket.workflow_cycle:
+                return previous
+        if expected_version is not None:
+            require_ticket_version(ticket, expected_version)
+        self._require_current_answer(ticket, answer)
+        if ticket.status != "in_progress" or answer.validated_at is None:
+            raise problem("publication_conflict", "La publication exige une réponse validée du cycle en cours.")
+        review = self.db.scalar(select(AnswerReview).where(AnswerReview.ticket_answer_id == answer.id))
+        if review and review.decision == "accepted":
+            self._require_current_sources(answer)
+        text = review.corrected_text if review and review.decision in {"manual", "corrected"} else (
+            answer.generated_text if review and review.decision == "accepted" else None
+        )
+        if not text:
+            raise problem("answer_not_publishable", "Aucun contenu publiable.")
+        publication = TicketPublication(ticket_id=ticket.id, answer_id=answer.id,
+                                        cycle=ticket.workflow_cycle, text=text, content=answer.content, actor_id=self.actor_id)
+        self.db.add(publication)
+        self.db.flush()
+        ticket.latest_publication_id = publication.id
+        ticket.final_response = text
+        ticket.status = "resolved"
+        ticket.business_version += 1
+        ticket.resolved_at = now_utc()
+        event(self.db, ticket, "published", actor=self.actor_id, details={"publication_id": publication.id},
+              public=True, audience="client")
+        self.db.commit()
+        return publication

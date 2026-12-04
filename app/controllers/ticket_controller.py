@@ -1,3 +1,11 @@
+from app.services.ticket_workflow_service import (
+    ACTIVE, assign, authorized_ticket, event, invalidate_ai_proposals, queue_processing,
+    require_ticket_version, transition,
+)
+from app.models.ticket_workflow import TicketEvent, TicketProcessing
+from app.repositories.organization_member_repository import get_active_members
+from app.services.subscription_service import now_utc
+from sqlalchemy import select
 from app.controllers.public_portal_controller import ACK
 from app.core.portal_security import enforce_limit
 from app.schemas.public_portal import Acknowledgement, DepositRequest
@@ -131,7 +139,7 @@ def get_deleted_tickets(
     current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
-    require_active_membership(db, current_user, organization_id)
+    require_active_membership(db, current_user, organization_id, {"owner", "admin"})
 
     return service.get_deleted_tickets(
         organization_id,
@@ -170,7 +178,9 @@ def get_tickets(
     current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
-    require_active_membership(db, current_user, organization_id, {"owner", "admin"} if unassigned else None)
+    membership = require_active_membership(db, current_user, organization_id, {"owner", "admin"} if unassigned else None)
+    if membership.role == "member":
+        assigned_to = current_user.id
 
     return service.get_tickets(
         organization_id=organization_id,
@@ -202,19 +212,8 @@ def get_ticket(
     current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
-    require_active_membership(db, current_user, organization_id)
-
-    try:
-        return service.get_ticket(
-            ticket_id,
-            organization_id
-        )
-
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(e)
-        )
+    ticket, _ = authorized_ticket(db, organization_id, ticket_id, current_user.id, archived=True)
+    return ticket
 
 
 # ==========================================
@@ -229,24 +228,34 @@ def update_ticket(
     ticket_id: int,
     data: TicketUpdate,
     organization_id: int = Query(gt=0),
+    expected_version: int = Query(ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
-    require_active_membership(db, current_user, organization_id, {"member"})
-
-    try:
-        return service.update_ticket(
-            ticket_id,
-            organization_id,
-            data
-        )
-
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
+    ticket, role = authorized_ticket(db, organization_id, ticket_id, current_user.id, lock=True)
+    require_ticket_version(ticket, expected_version)
+    if role != "member" or ticket.status not in ACTIVE:
+        raise problem("ticket_update_forbidden", "Modification réservée à l’Agent affecté.", 403)
+    values = data.model_dump(exclude_unset=True)
+    if not values:
+        raise problem("invalid_ticket_edit", "Seuls les champs de classification sont modifiables.", 422)
+    details = dict(ticket.classification_details or {})
+    details["manual_fields"] = sorted(set(details.get("manual_fields", [])) | values.keys())
+    for field, value in values.items():
+        setattr(ticket, field, value)
+    ticket.classification_details = details
+    ticket.classification_run = None
+    ticket.classification_status = "classified"
+    ticket.classification_error = None
+    ticket.classified_at = now_utc()
+    invalidate_ai_proposals(db, ticket)
+    ticket.business_version += 1
+    event(db, ticket, "classification_corrected", actor=current_user.id, details={"fields": sorted(values)})
+    db.flush()
+    queue_processing(db, ticket, stage="retrieving", force=True)
+    db.commit()
+    return ticket
 
 
 # ==========================================
@@ -261,24 +270,16 @@ def update_ticket_status(
     ticket_id: int,
     data: TicketStatusUpdate,
     organization_id: int = Query(gt=0),
+    expected_version: int = Query(ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
-    require_active_membership(db, current_user, organization_id, {"member"})
-
-    try:
-        return service.update_ticket_status(
-            ticket_id,
-            organization_id,
-            data
-        )
-
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(e)
-        )
+    ticket, role = authorized_ticket(db, organization_id, ticket_id, current_user.id, lock=True)
+    require_ticket_version(ticket, expected_version)
+    transition(db, ticket, role, current_user.id, data.status, data.reason)
+    db.commit()
+    return ticket
 
 
 # ==========================================
@@ -293,37 +294,22 @@ def assign_ticket(
     ticket_id: int,
     data: TicketAssign,
     organization_id: int = Query(gt=0),
+    expected_version: int = Query(ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
-    require_active_membership(
-        db, current_user, organization_id, {"owner", "admin"}
-    )
-    assignee_membership = db.query(OrganizationMember).filter(
-        OrganizationMember.user_id == data.assigned_to,
-        OrganizationMember.organization_id == organization_id,
-        OrganizationMember.is_active.is_(True),
-        OrganizationMember.role == "member",
-    ).first()
-    if assignee_membership is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Le destinataire doit être un Member actif de cette organisation.",
-        )
-
-    try:
-        return service.assign_ticket(
-            ticket_id,
-            organization_id,
-            data
-        )
-
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
+    ticket, role = authorized_ticket(db, organization_id, ticket_id, current_user.id, lock=True)
+    require_ticket_version(ticket, expected_version)
+    if role not in {"admin", "owner"}:
+        raise problem("assign_forbidden", "Attribution réservée aux superviseurs.", 403)
+    if ticket.status not in ACTIVE:
+        raise problem("assignment_conflict", "Le ticket n’est pas actif.")
+    if data.assigned_to not in {m.user_id for m in get_active_members(db, organization_id)}:
+        raise problem("invalid_assignee", "L’Agent sélectionné est indisponible.", 422)
+    assign(db, ticket, data.assigned_to, current_user.id)
+    db.commit()
+    return ticket
 
 
 # ==========================================
@@ -338,24 +324,14 @@ def update_final_response(
     ticket_id: int,
     data: TicketFinalResponseUpdate,
     organization_id: int = Query(gt=0),
+    expected_version: int = Query(ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    require_active_membership(db, current_user, organization_id, {"member"})
-
-    try:
-        _, ticket = TicketAnswerService(
-            db, organization_id, ticket_id, current_user.id
-        ).manual(
-            data.final_response, assigned_only=False
-        )
-        return ticket
-
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(e)
-        )
+    _, ticket = TicketAnswerService(db, organization_id, ticket_id, current_user.id).manual(
+        data.final_response, expected_version=expected_version
+    )
+    return ticket
 
 
 # ==========================================
@@ -369,31 +345,25 @@ def update_final_response(
 def delete_ticket(
     ticket_id: int,
     organization_id: int = Query(gt=0),
+    reason: str = Query(min_length=1, max_length=1000),
+    expected_version: int = Query(ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
-    require_active_membership(
-        db, current_user, organization_id, {"owner", "admin"}
-    )
-
-    try:
-        ticket = service.get_ticket(ticket_id, organization_id)
-        if ticket.status != "closed":
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Seul un ticket au statut closed peut être archivé.",
-            )
-        return service.delete_ticket(
-            ticket_id,
-            organization_id
-        )
-
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(e)
-        )
+    ticket, role = authorized_ticket(db, organization_id, ticket_id, current_user.id, lock=True)
+    require_ticket_version(ticket, expected_version)
+    if role not in {"admin", "owner"}:
+        raise problem("archive_forbidden", "Archivage réservé aux superviseurs.", 403)
+    if ticket.status != "closed":
+        raise problem("archive_conflict", "Seul un ticket clôturé peut être archivé.")
+    if not reason.strip():
+        raise problem("reason_required", "Un motif est obligatoire.", 422)
+    ticket.is_deleted, ticket.deleted_at, ticket.archived_by = True, now_utc(), current_user.id
+    ticket.business_version += 1
+    event(db, ticket, "archived", actor=current_user.id, details={"reason": reason})
+    db.commit()
+    return ticket
 
 
 # ==========================================
@@ -407,44 +377,33 @@ def delete_ticket(
 def restore_ticket(
     ticket_id: int,
     organization_id: int = Query(gt=0),
+    expected_version: int = Query(ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
-    require_active_membership(
-        db, current_user, organization_id, {"owner", "admin"}
-    )
-
-    try:
-        return service.restore_ticket(
-            ticket_id,
-            organization_id
-        )
-
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(e)
-        )
+    ticket, role = authorized_ticket(db, organization_id, ticket_id, current_user.id, archived=True, lock=True)
+    require_ticket_version(ticket, expected_version)
+    if role not in {"admin", "owner"}:
+        raise problem("archive_forbidden", "Action réservée aux superviseurs.", 403)
+    if not ticket.is_deleted or ticket.status != "closed":
+        raise problem("archive_conflict", "Le ticket n’est pas une archive clôturée.")
+    ticket.is_deleted, ticket.deleted_at, ticket.archived_by = False, None, None
+    ticket.business_version += 1
+    event(db, ticket, "unarchived", actor=current_user.id)
+    db.commit()
+    return ticket
 
 
 @router.post("/{ticket_id}/classify", response_model=TicketResponse, status_code=202)
 def classify_again(
     ticket_id: int, background: BackgroundTasks, organization_id: int = Query(gt=0),
+    expected_version: int = Query(ge=1),
     db: Session = Depends(get_db), actor: User = Depends(get_current_user),
 ):
-    require_active_membership(db, actor, organization_id, {'member'})
-    ticket = get_ticket_by_id(db, ticket_id, organization_id, lock=True)
-    if ticket is None:
-        raise HTTPException(404, "Ticket introuvable.")
-    if ticket.assigned_to != actor.id:
-        raise HTTPException(403, "La relance est réservée à l'agent affecté.")
-    try:
-        run_id = prepare_classification(ticket)
-    except ValueError as error:
-        raise HTTPException(409, str(error)) from error
-    db.commit()
-    background.add_task(enqueue_classification, organization_id, ticket_id, run_id)
+    ticket, _ = authorized_ticket(db, organization_id, ticket_id, actor.id, lock=True)
+    require_ticket_version(ticket, expected_version)
+    prepare_retry(db, ticket, "classifying", actor.id)
     return ticket
 
 
@@ -468,5 +427,58 @@ def retrieve_for_ticket(
     db: Session = Depends(get_db), actor: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service),
 ):
-    ticket = get_ticket(ticket_id, organization_id, db, actor, service)
-    return KnowledgeService(db, actor.id, organization_id).search(f"{ticket.subject}\n{ticket.description}"[:2400], limit, truncate=True)
+    ticket, _ = authorized_ticket(db, organization_id, ticket_id, actor.id)
+    results = KnowledgeService(db, actor.id, organization_id).search(
+        f"{ticket.subject}\n{ticket.description}"[:2400], limit, truncate=True
+    )
+    authorized_ticket(db, organization_id, ticket_id, actor.id, lock=True)
+    return results
+
+
+def prepare_retry(db, ticket, stage, actor_id):
+    current = db.get(TicketProcessing, ticket.id)
+    if current and current.state in {"queued", "classifying", "retrieving", "generating"}:
+        raise problem("processing_conflict", "Un traitement est déjà en cours.")
+    job = queue_processing(db, ticket, stage=stage, force=True)
+    if job.stage == "classifying":
+        invalidate_ai_proposals(db, ticket)
+    ticket.business_version += 1
+    event(db, ticket, "processing_retried", actor=actor_id, details={"stage": job.stage})
+    db.commit()
+    return job
+
+
+def processing_view(job):
+    if not job:
+        return {"state": "skipped", "result": "not_scheduled"}
+    return {"state": job.state, "stage": job.stage, "attempts": job.attempts,
+            "result": job.result, "error_code": job.error_code, "due_at": job.due_at}
+
+
+@router.get("/{ticket_id}/processing")
+def processing(ticket_id: int, organization_id: int = Query(gt=0),
+               db: Session = Depends(get_db), actor: User = Depends(get_current_user)):
+    ticket, _ = authorized_ticket(db, organization_id, ticket_id, actor.id, archived=True)
+    return processing_view(db.get(TicketProcessing, ticket.id))
+
+
+@router.post("/{ticket_id}/processing/retry", status_code=202)
+def retry(ticket_id: int, organization_id: int = Query(gt=0),
+          expected_version: int = Query(ge=1),
+          db: Session = Depends(get_db), actor: User = Depends(get_current_user)):
+    ticket, _ = authorized_ticket(db, organization_id, ticket_id, actor.id, lock=True)
+    require_ticket_version(ticket, expected_version)
+    current = db.get(TicketProcessing, ticket.id)
+    return processing_view(prepare_retry(db, ticket, current.stage if current else None, actor.id))
+
+
+@router.get("/{ticket_id}/events")
+def ticket_events(ticket_id: int, organization_id: int = Query(gt=0),
+                  cursor: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100),
+                  db: Session = Depends(get_db), actor: User = Depends(get_current_user)):
+    authorized_ticket(db, organization_id, ticket_id, actor.id, archived=True)
+    records = list(db.scalars(select(TicketEvent).where(
+        TicketEvent.organization_id == organization_id, TicketEvent.ticket_id == ticket_id,
+        TicketEvent.id > cursor,
+    ).order_by(TicketEvent.id).limit(limit + 1)))
+    return {"items": records[:limit], "next_cursor": records[limit-1].id if len(records) > limit else None}

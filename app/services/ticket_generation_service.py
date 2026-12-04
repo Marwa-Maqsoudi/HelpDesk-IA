@@ -51,7 +51,8 @@ def enqueue_generation(organization_id: int, answer_id: int) -> None:
 def generate_job(organization_id: int, answer_id: int) -> None:
     with SessionLocal.begin() as db:
         answer = _locked_answer(db, organization_id, answer_id)
-        if answer is None or answer.generation_status != "pending" or answer.origin != "ai":
+        if (answer is None or answer.generation_status != "pending"
+            or answer.origin != "ai" or answer.obsolete_at is not None):
             return
         answer.generation_status = "processing"
         ticket_id, actor_id = answer.ticket_id, answer.requested_by
@@ -106,7 +107,7 @@ def generate_job(organization_id: int, answer_id: int) -> None:
             status, reason = "abstained", "ticket_unavailable"
 
         answer = _locked_answer(db, organization_id, answer_id)
-        if answer is None or answer.generation_status != "processing":
+        if answer is None or answer.generation_status != "processing" or answer.obsolete_at is not None:
             return
         if status == "generated":
             valid = set(db.scalars(
@@ -132,4 +133,5 @@ def generate_job(organization_id: int, answer_id: int) -> None:
         answer.generation_time_ms = round((perf_counter() - start) * 1000)
         if status == "generated":
             answer.generated_text = text
+            answer.rag_dependencies = [passage.model_dump(mode="json") for passage in passages]
             db.add_all(snapshots)

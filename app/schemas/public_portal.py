@@ -1,3 +1,4 @@
+from app.schemas.ticket_answer import RichBlock
 from typing import Literal
 from datetime import datetime
 
@@ -60,7 +61,7 @@ class TrackingSessionResponse(BaseModel):
 
 
 class PublicEvent(BaseModel):
-    type: Literal["created"]
+    type: Literal["created", "started", "published", "reopened", "closed"]
     at: datetime
 
 
@@ -70,4 +71,5 @@ class PublicTicket(BaseModel):
     status: Literal["received", "in_progress", "closed"]
     created_at: datetime
     events: list[PublicEvent]
-    published_response: None = None
+    published_response: str | None = None
+    published_content: list[RichBlock] | None = None

@@ -28,7 +28,7 @@ class Ticket(Base):
     # Contraintes
     __table_args__ = (
         CheckConstraint(
-            "status IN ('open', 'pending', 'resolved', 'closed')",
+            "status IN ('pending', 'in_progress', 'resolved', 'closed')",
             name="ck_ticket_status"
         ),
         CheckConstraint(
@@ -52,6 +52,13 @@ class Ticket(Base):
         nullable=False,
         index=True
     )
+
+    business_version: Mapped[int] = mapped_column(default=1, server_default="1")
+    workflow_cycle: Mapped[int] = mapped_column(default=0, server_default="0")
+    latest_publication_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ticket_publications.id", use_alter=True, name="fk_latest_ticket_publication")
+    )
+    archived_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
     assigned_to: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
@@ -86,7 +93,7 @@ class Ticket(Base):
     # Traitement du ticket
     status: Mapped[str] = mapped_column(
         String(30),
-        default="open",
+        default="pending",
         nullable=False
     )
 

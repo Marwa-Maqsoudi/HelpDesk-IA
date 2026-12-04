@@ -120,7 +120,7 @@ def confirm(db: Session, token: str) -> tuple[PublicTracking, Ticket]:
 def lookup():
     return (select(PublicTracking, Ticket, Organization).join(Ticket, Ticket.id == PublicTracking.ticket_id)
             .join(Organization, Organization.id == Ticket.organization_id)
-            .where(Organization.is_active.is_(True), Ticket.is_deleted.is_(False)))
+            .where(Organization.is_active.is_(True)))
 
 
 def exchange(db: Session, token: str) -> tuple[str, int]:

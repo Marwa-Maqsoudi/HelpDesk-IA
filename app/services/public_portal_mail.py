@@ -59,7 +59,7 @@ def deliver_portal_mail(db, mail_id: int) -> None:
         tracking = db.get(PublicTracking, mail.ticket_id, with_for_update=True, populate_existing=True)
         ticket = db.get(Ticket, mail.ticket_id)
         org = db.get(Organization, ticket.organization_id)
-        if ticket.is_deleted or not org.is_active or (mail.kind == "created" and tracking.link_hash != mail.token_hash):
+        if not org.is_active or (mail.kind == "created" and tracking.link_hash != mail.token_hash):
             mail.nonce = None
             return
         email, locale, reference = tracking.verified_email, tracking.locale, tracking.reference
@@ -99,3 +99,41 @@ def poll_portal_mail(sessions) -> None:
         except Exception as error:
             logger.warning("Échec du traitement de la notification portail %s (%s).",
                            mail_id, type(error).__name__)
+def poll_ticket_notices(sessions) -> None:
+    """Deliver only requested client notices. Agent outbox is reserved for A5."""
+    from app.models.ticket_workflow import TicketEvent, TicketNotice
+
+    now = now_utc()
+    with sessions() as db:
+        ids = list(db.scalars(select(TicketNotice.event_id).where(
+            TicketNotice.audience == "client", TicketNotice.sent_at.is_(None),
+            TicketNotice.attempts < 5, TicketNotice.due_at <= now,
+        ).order_by(TicketNotice.due_at, TicketNotice.event_id).limit(25)))
+    for event_id in ids:
+        with sessions.begin() as db:
+            notice = db.get(TicketNotice, event_id, with_for_update=True, populate_existing=True)
+            if notice is None or notice.sent_at is not None or notice.attempts >= 5 or utc(notice.due_at) > now_utc():
+                continue
+            event = db.get(TicketEvent, event_id)
+            tracking = db.get(PublicTracking, event.ticket_id)
+            org = db.get(Organization, event.organization_id)
+            if tracking is None or not org.is_active:
+                notice.attempts = 5
+                continue
+            notice.attempts += 1
+            try:
+                # Reuse origin validation. The notification never needs a new tracking secret.
+                _, message = message_for("created", tracking.locale, "", tracking.reference)
+                link = message.splitlines()[-1].removesuffix("/support/track#token=") + "/support/recover"
+                if tracking.locale == "en":
+                    subject = "Support response available" if event.kind == "published" else "Support ticket reopened"
+                    body = f"Ticket {tracking.reference}. Use your existing tracking link or recover access at {link}."
+                else:
+                    subject = "Réponse disponible" if event.kind == "published" else "Ticket rouvert"
+                    body = f"Ticket {tracking.reference}. Utilisez votre lien de suivi ou récupérez l’accès sur {link}."
+                EmailService.send_email(tracking.verified_email, subject, body)
+            except Exception as error:
+                notice.due_at = now_utc() + timedelta(minutes=2 ** notice.attempts)
+                logger.warning("Notification A3 %s en échec (%s).", event_id, type(error).__name__)
+            else:
+                notice.sent_at = now_utc()

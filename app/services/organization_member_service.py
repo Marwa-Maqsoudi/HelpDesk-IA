@@ -300,6 +300,8 @@ class OrganizationMemberService:
             OrganizationMemberRepository.deactivate(db, target)
 
             # 6. Valider la transaction
+            from app.services.ticket_workflow_service import redistribute
+            redistribute(db, organization_id)
             db.commit()
             db.refresh(target)
 
@@ -407,6 +409,8 @@ class OrganizationMemberService:
             new_owner.quota_suspended = False
             db.flush()
 
+            from app.services.ticket_workflow_service import redistribute
+            redistribute(db, organization_id)
             db.commit()
 
             db.refresh(old_owner)
@@ -487,6 +491,8 @@ class OrganizationMemberService:
             target.role = new_role
             db.flush()
 
+            from app.services.ticket_workflow_service import redistribute
+            redistribute(db, organization_id)
             db.commit()
             db.refresh(target)
 

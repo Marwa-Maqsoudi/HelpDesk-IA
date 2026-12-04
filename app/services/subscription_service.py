@@ -144,6 +144,8 @@ class SubscriptionService:
         for document in documents:
             self.suspend_document(document, subscription.document_selection_required)
         self.db.flush()
+        from app.services.ticket_workflow_service import redistribute
+        redistribute(self.db, self.organization_id)
 
     @staticmethod
     def suspend_document(document: KnowledgeDocument, suspended: bool) -> None:
@@ -180,6 +182,8 @@ class SubscriptionService:
                 "member": "agent_selection_required"}[category]
         setattr(subscription, flag, False)
         self.db.flush()
+        from app.services.ticket_workflow_service import redistribute
+        redistribute(self.db, self.organization_id)
 
     def check_member(self, role: str, excluded_id: int | None = None, *, invitation=False,
                      invitation_id: int | None = None) -> None:

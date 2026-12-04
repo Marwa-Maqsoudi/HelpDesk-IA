@@ -128,7 +128,7 @@ class TicketService:
                 select(Ticket.assigned_to, func.count(Ticket.id))
                 .where(
                     Ticket.organization_id == organization_id, Ticket.is_deleted.is_(False),
-                    Ticket.status.in_(("open", "pending")),
+                    Ticket.status.in_(("pending", "in_progress")),
                 ).group_by(Ticket.assigned_to)
             ).all())
             selected = min(active_members, key=lambda member: (loads.get(member.user_id, 0), member.id))
@@ -154,7 +154,7 @@ class TicketService:
             "organization_id": organization_id,
             "created_at": created_at,
             "channel": data.channel,
-            "status": "pending" if assigned_member is None else "open",
+            "status": "pending",
             "assigned_to": assigned_member.id if assigned_member else None,
             "portal_origin": "external" if verified_portal else None,
             "is_deleted": False,
@@ -163,7 +163,15 @@ class TicketService:
             "classification_run": uuid4().hex if assigned_member else None,
         })
 
-        return repo.create_ticket(self.db, ticket_data)
+        from app.services.ticket_workflow_service import event, queue_processing
+        ticket = repo.create_ticket(self.db, ticket_data)
+        event(self.db, ticket, "created", actor_type="client" if verified_portal else "system", public=True)
+        if verified_portal:
+            event(self.db, ticket, "confirmed", actor_type="client")
+            if assigned_member:
+                event(self.db, ticket, "assigned", details={"to": assigned_member.id}, audience="agent")
+                queue_processing(self.db, ticket)
+        return ticket
 
     # ==========================================
     # READ : RECUPERER UN TICKET

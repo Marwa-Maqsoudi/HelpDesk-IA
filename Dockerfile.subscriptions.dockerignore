@@ -2,4 +2,5 @@
 !app/
 !app/**
 !requirements.txt
+!requirements-ai.txt
 **/__pycache__/

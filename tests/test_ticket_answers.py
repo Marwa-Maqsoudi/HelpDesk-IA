@@ -60,7 +60,7 @@ def answer_sessions():
         ])
         db.add(Ticket(id=1, organization_id=1, assigned_to=1, requester_name="Client",
                       requester_email="client@example.com", subject="Retour", description="Comment faire ?",
-                      language="fr", status="open", channel="form"))
+                      language="fr", status="pending", channel="form"))
         db.add(KnowledgeDocument(
             id=10, organization_id=1, filename="a.md", file_type="md", file_size=10,
             storage_key="reference.md", checksum="abc", status="ready",
@@ -111,21 +111,21 @@ def test_generation_correction_manual_history_and_tenant_access(answer_sessions,
         assert other_org.value.status_code == 404
 
         service.review(answer_id, "corrected", "Le délai est de trente jours calendaires.", None)
-        assert service.ticket().final_response == "Le délai est de trente jours calendaires."
-        assert service.ticket().status == "open"
+        assert service.ticket().final_response is None
+        assert service.ticket().status == "pending"
         with pytest.raises(HTTPException) as duplicate:
             service.review(answer_id, "rejected", None, None)
         assert duplicate.value.status_code == 409
 
         manual, ticket = service.manual("Nous allons vérifier votre achat.")
-        assert ticket.final_response == "Nous allons vérifier votre achat."
+        assert ticket.final_response is None
         assert service.reviews(manual.id)[0].decision == "manual"
         assert service.detail(answer_id).generated_text == "Vous disposez de trente jours."
         assert service.reviews(answer_id)[0].decision == "corrected"
 
     generation.generate_job(1, answer_id)
     with answer_sessions() as db:
-        assert db.get(Ticket, 1).final_response == "Nous allons vérifier votre achat."
+        assert db.get(Ticket, 1).final_response is None
 
 
 def test_generation_abstains_when_no_relevant_sources(answer_sessions, monkeypatch):
