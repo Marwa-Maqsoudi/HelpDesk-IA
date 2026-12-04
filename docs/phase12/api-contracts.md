@@ -182,7 +182,7 @@ Voir [l’audit](audit-backend.md) et [la feuille de route](implementation-roadm
 
 ## Mise à jour après A2
 
-Le tableau A1 demeure le relevé du commit d’audit. A2 livre les neuf opérations publiques et d’upload listées dans le [contrat A2](mission-a2-public-portal.md#api-livrée). Le dépôt historique `POST /tickets/` exige désormais JWT et adhésion opérationnelle, retourne 202 et requiert la même confirmation que le portail. `GET /tickets/` accepte `unassigned=true` pour Owner/Admin. `PATCH /organizations/{organization_id}` expose `public_description` et le logo est modifié via multipart dédié. Le changement de mot de passe rend le JWT antérieur invalide. Les contrats effectivement livrés en A3 sont détaillés ci-dessous. Les contrats livrés en A4 figurent en fin de document. Les projets A5–A6 restent des contrats cibles.
+Le tableau A1 demeure le relevé du commit d’audit. A2 livre les neuf opérations publiques et d’upload listées dans le [contrat A2](mission-a2-public-portal.md#api-livrée). Le dépôt historique `POST /tickets/` exige désormais JWT et adhésion opérationnelle, retourne 202 et requiert la même confirmation que le portail. `GET /tickets/` accepte `unassigned=true` pour Owner/Admin. `PATCH /organizations/{organization_id}` expose `public_description` et le logo est modifié via multipart dédié. Le changement de mot de passe rend le JWT antérieur invalide. Les contrats effectivement livrés en A3 sont détaillés ci-dessous. Les contrats livrés en A4 figurent en fin de document. Les contrats A5 livrés figurent à la suite d’A4. A6 reste un contrat cible.
 
 ## Contrats livrés en A3
 
@@ -249,3 +249,23 @@ Dans les trois périmètres, `tickets` est le volume des tickets créés dans la
 `advanced.ai` expose `failed_attempts` (événements d’échec), `exhausted_runs` (sous-ensemble des tentatives qui terminent un traitement) et `failed_proposals` (propositions enregistrées à l’état `failed`). Ces compteurs se recoupent potentiellement et ne sont pas additionnés. Le taux reste `accepted / reviewed`, où `reviewed` inclut les décisions acceptées, corrigées et rejetées, avec `null` si aucune décision n’est présente.
 
 Le reçu conserve le montant, la devise, la référence, l’opération et l’horodatage enregistrés. Le plan provient de l’historique lié au paiement. En l’absence de cet historique, le reçu affiche « Indisponible ». Le nom d’organisation est celui du profil courant. Les PDF préservent les accents français et affichent `?` pour les caractères hors de l’encodage pris en charge. Les CSV gardent le texte Unicode.
+
+
+## Contrats livrés en A5
+
+| Méthode et chemin | Paramètres | Succès |
+|---|---|---|
+| `GET /notifications` | `organization_id?`, `scope?` (`organization`, `personal`, `platform`), `unread?` booléen, `cursor?` entier strictement positif, `limit=30` (1–100) | 200 `{items, next_cursor, unread_count}`. Tri par ID décroissant et curseur exclusif. Le compteur correspond au périmètre visible avant filtre de lecture et pagination. |
+| `PATCH /notifications/{notification_id}/read` | Aucun corps | 200 notification avec `read_at`. Le rejeu conserve l’horodatage initial. 404 uniforme si la notification est absente ou inaccessible. |
+| `POST /notifications/read-all` | `organization_id?`, `scope?`, aucun corps | 200 `{updated}`, nombre de notifications auparavant non lues. Un rejeu sans nouvelles notifications renvoie zéro. |
+
+Chaque notification expose `id`, `event_key`, `organization_id`, `ticket_id`, `scope`, `kind`, `data`, `created_at` et `read_at`. Seule l’identité JWT détermine le destinataire. Sans authentification, les routes renvoient 401. Les paramètres invalides renvoient 422. Les notifications d’organisation exigent une adhésion active, non suspendue, avec le rôle requis dans une organisation active. Un Agent doit toujours être affecté au ticket des notifications qui en dépendent. Les notifications de plateforme exigent le rôle Superadmin actuel et ne confèrent aucun droit sur les contenus des organisations. Les notifications personnelles concernent les décisions sur les demandes présentées par le compte.
+
+La liste porte `Cache-Control: private, no-store`. Le client traite `next_cursor=null` comme fin de liste. Il conserve le même périmètre pour les pages d’un flux et déduplique par `id`. Il recharge le compteur après lecture ou changement de tenant, et traduit `kind` à partir de `data`. Les identifiants de ressources ne remplacent jamais les contrôles d’accès des routes de détail.
+
+La création et le renvoi d’invitation conservent HTTP 201/200 lorsque la demande d’envoi a été enregistrée. L’état SMTP n’est plus un résultat de l’action HTTP. Les liens et réponses publiques A2/A3 conservent leurs contrats existants. Voir [le rapport A5](mission-a5-notifications-emails.md).
+
+
+### Compatibilité des liens d’invitation
+
+Les invitations antérieures à A5 restent vérifiées avec leur empreinte SHA-256 et leur expiration enregistrées. Le lien frontend reste `/accept-invitation?token=…`. Le frontend doit lire le paramètre en mémoire puis le retirer immédiatement avec `history.replaceState`, avant l’analytique ou le chargement de ressources tierces. Configurer `Referrer-Policy: no-referrer` sur cette page et exclure la query string de ses journaux d’accès. Les opérations d’acceptation, d’inscription ou de réactivation transmettent toujours le jeton dans le corps POST, sans l’enregistrer dans le stockage navigateur ou les logs. Les parcours de suivi client conservent leur fragment A2/A3.

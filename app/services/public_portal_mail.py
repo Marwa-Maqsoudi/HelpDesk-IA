@@ -2,7 +2,6 @@ from datetime import timedelta
 import hmac
 import logging
 import os
-from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
@@ -10,6 +9,7 @@ from app.models.organization import Organization
 from app.models.public_portal import PortalMail, PublicDeposit, PublicTracking
 from app.models.ticket import Ticket
 from app.services.email_service import EmailService
+from app.services.email_templates import MailBody, secure_origin
 from app.services.public_portal_service import digest, mail_token
 from app.services.subscription_service import now_utc, utc
 
@@ -18,13 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 def message_for(kind: str, locale: str, token: str, reference: str | None):
-    base = os.environ.get("PORTAL_FRONTEND_URL", "http://localhost:5173").rstrip("/")
-    url = urlsplit(base)
-    if (
-        not url.hostname or url.username or url.password or url.path or url.query or url.fragment
-        or (url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"localhost", "127.0.0.1", "::1"}))
-    ):
-        raise ValueError("Invalid portal frontend origin")
+    base = secure_origin(os.environ.get("PORTAL_FRONTEND_URL", "http://localhost:5173"))
     confirmation = kind == "confirm"
     path = "/support/confirm" if confirmation else "/support/track"
     link = f"{base}{path}#token={token}"
@@ -34,11 +28,11 @@ def message_for(kind: str, locale: str, token: str, reference: str | None):
     else:
         title = "Confirmez votre demande d’assistance" if confirmation else "Suivez votre ticket d’assistance"
         body = "Confirmez votre adresse email sous 30 minutes." if confirmation else f"Ticket {reference}. Ce lien est valable jusqu’à 30 jours."
-    return title, f"{body}\n\n{link}"
+    return title, MailBody(f"{body}\n\n{link}", locale, link=link)
 
 
 def deliver_portal_mail(db, mail_id: int) -> None:
-    mail = db.get(PortalMail, mail_id, with_for_update=True, populate_existing=True)
+    mail = db.get(PortalMail, mail_id, with_for_update={"skip_locked": True}, populate_existing=True)
     if mail is None or mail.nonce is None:
         return
     now = now_utc()
@@ -100,8 +94,8 @@ def poll_portal_mail(sessions) -> None:
             logger.warning("Échec du traitement de la notification portail %s (%s).",
                            mail_id, type(error).__name__)
 def poll_ticket_notices(sessions) -> None:
-    """Deliver only requested client notices. Agent outbox is reserved for A5."""
-    from app.models.ticket_workflow import TicketEvent, TicketNotice
+    """Deliver client notices through the existing A3 tracking channel."""
+    from app.models.ticket_workflow import TicketNotice
 
     now = now_utc()
     with sessions() as db:
@@ -110,30 +104,39 @@ def poll_ticket_notices(sessions) -> None:
             TicketNotice.attempts < 5, TicketNotice.due_at <= now,
         ).order_by(TicketNotice.due_at, TicketNotice.event_id).limit(25)))
     for event_id in ids:
-        with sessions.begin() as db:
-            notice = db.get(TicketNotice, event_id, with_for_update=True, populate_existing=True)
-            if notice is None or notice.sent_at is not None or notice.attempts >= 5 or utc(notice.due_at) > now_utc():
-                continue
-            event = db.get(TicketEvent, event_id)
-            tracking = db.get(PublicTracking, event.ticket_id)
-            org = db.get(Organization, event.organization_id)
-            if tracking is None or not org.is_active:
-                notice.attempts = 5
-                continue
-            notice.attempts += 1
-            try:
-                # Reuse origin validation. The notification never needs a new tracking secret.
-                _, message = message_for("created", tracking.locale, "", tracking.reference)
-                link = message.splitlines()[-1].removesuffix("/support/track#token=") + "/support/recover"
-                if tracking.locale == "en":
-                    subject = "Support response available" if event.kind == "published" else "Support ticket reopened"
-                    body = f"Ticket {tracking.reference}. Use your existing tracking link or recover access at {link}."
-                else:
-                    subject = "Réponse disponible" if event.kind == "published" else "Ticket rouvert"
-                    body = f"Ticket {tracking.reference}. Utilisez votre lien de suivi ou récupérez l’accès sur {link}."
-                EmailService.send_email(tracking.verified_email, subject, body)
-            except Exception as error:
-                notice.due_at = now_utc() + timedelta(minutes=2 ** notice.attempts)
-                logger.warning("Notification A3 %s en échec (%s).", event_id, type(error).__name__)
-            else:
-                notice.sent_at = now_utc()
+        try:
+            with sessions.begin() as db:
+                deliver_ticket_notice(db, event_id)
+        except Exception as error:
+            logger.warning("Notification A3 %s indisponible (%s).", event_id, type(error).__name__)
+
+
+def deliver_ticket_notice(db, event_id):
+    from app.models.ticket_workflow import TicketEvent, TicketNotice
+
+    notice = db.get(TicketNotice, event_id, with_for_update={"skip_locked": True}, populate_existing=True)
+    if (notice is None or notice.audience != "client" or notice.sent_at is not None
+        or notice.attempts >= 5 or utc(notice.due_at) > now_utc()):
+        return
+    event = db.get(TicketEvent, event_id)
+    tracking = db.get(PublicTracking, event.ticket_id)
+    org = db.get(Organization, event.organization_id)
+    if tracking is None or org is None or not org.is_active:
+        notice.attempts = 5
+        return
+    notice.attempts += 1
+    try:
+        base = secure_origin(os.environ.get("PORTAL_FRONTEND_URL", "http://localhost:5173"))
+        link = f"{base}/support/recover"
+        if tracking.locale == "en":
+            subject = "Support response available" if event.kind == "published" else "Support ticket reopened"
+            body = f"Ticket {tracking.reference}. Use your existing tracking link or recover access below.\n\n{link}"
+        else:
+            subject = "Réponse disponible" if event.kind == "published" else "Ticket rouvert"
+            body = f"Ticket {tracking.reference}. Utilisez votre lien de suivi ou récupérez l’accès ci-dessous.\n\n{link}"
+        EmailService.send_email(tracking.verified_email, subject, MailBody(body, tracking.locale, link=link))
+    except Exception as error:
+        notice.due_at = now_utc() + timedelta(minutes=2 ** notice.attempts)
+        logger.warning("Notification A3 %s en échec (%s).", event_id, type(error).__name__)
+    else:
+        notice.sent_at = now_utc()

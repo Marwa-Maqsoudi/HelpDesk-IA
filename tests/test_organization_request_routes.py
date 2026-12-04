@@ -11,6 +11,7 @@ from app.controllers.user_controller import get_current_user
 from app.database import Base, get_db as get_user_db
 from app.main import app
 from app.services.email_service import EmailService
+from app.services.mail_dispatch_service import poll_mail_dispatches
 from app.models import Organization, OrganizationMember, OrganizationRequest, User
 
 
@@ -261,6 +262,8 @@ def test_visitor_approval_creates_owner_and_enables_login(request_routes_client,
         assert request.status == "pending"
         assert request.applicant_password_hash is not None
 
+    assert sent == []
+    poll_mail_dispatches(sessions)
     assert client.post(f"/organization-requests/{request_id}/approve").status_code == 403
     actor["user"] = SimpleNamespace(id=ids["platform_admin"], is_platform_admin=True)
     result = client.post(f"/organization-requests/{request_id}/approve")
@@ -275,6 +278,7 @@ def test_visitor_approval_creates_owner_and_enables_login(request_routes_client,
         membership = db.scalars(select(OrganizationMember)).one()
         assert membership.role == "owner"
         assert membership.user_id == request.requested_by
+    poll_mail_dispatches(sessions)
     assert [email[0] for email in sent] == [personal_email, personal_email]
 
 

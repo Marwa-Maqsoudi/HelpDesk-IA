@@ -1,3 +1,6 @@
+from uuid import uuid4
+
+from app.services.notification_service import notify_roles
 from app.services.subscription_service import SubscriptionService, problem
 """Authorize tenant knowledge operations, then manage indexing and retrieval."""
 
@@ -87,6 +90,7 @@ class KnowledgeService:
             self.db.add(document)
             self.db.flush()
             document_id = document.id
+            SubscriptionService(self.db, self.organization_id).alert_resource_quota("documents")
             self.db.commit()
         except Exception:
             self.db.rollback()
@@ -126,6 +130,8 @@ class KnowledgeService:
             if document is not None and document.status == "pending":
                 document.status = "failed"
                 document.error_message = "File indisponible. Relancez le traitement."
+                notify_roles(self.db, f"index:{document_id}:dispatch:{uuid4().hex}", "document_index_failed",
+                             self.organization_id, ("admin", "owner"), data={"document_id": document_id})
                 self.db.commit()
         return self.get_document(document_id)
 

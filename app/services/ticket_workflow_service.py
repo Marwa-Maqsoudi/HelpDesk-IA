@@ -11,6 +11,7 @@ from app.models.ticket_workflow import TicketEvent, TicketNotice, TicketProcessi
 from app.models.user import User
 from app.repositories.organization_member_repository import get_active_members
 from app.repositories.ticket_repository import get_ticket_by_id
+from app.services.notification_service import ticket_notification
 from app.services.subscription_service import SubscriptionService, now_utc, problem
 
 
@@ -22,11 +23,13 @@ def event(db, ticket, kind, *, actor=None, actor_type="system", details=None, pu
                       kind=kind, actor_id=actor, actor_type="user" if actor else actor_type,
                       details=details or {}, public=public)
     db.add(row)
-    if audience:
+    if audience == "client" or kind in {
+        "confirmed", "assigned", "reassigned", "reopened", "processing_completed", "processing_failed",
+    }:
         db.flush()
-        db.add(TicketNotice(event_id=row.id, audience=audience,
-                            recipient_id=ticket.assigned_to if audience == "agent" else None,
-                            due_at=now_utc()))
+        ticket_notification(db, ticket, row)
+    if audience == "client":
+        db.add(TicketNotice(event_id=row.id, audience="client", due_at=now_utc()))
     return row
 
 

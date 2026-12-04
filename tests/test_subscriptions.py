@@ -180,7 +180,7 @@ def test_notification_retry_is_durable_and_sent_once(billing_db, monkeypatch):
     db.commit()
     notification = db.scalar(select(SubscriptionNotification).where(
         SubscriptionNotification.event == "activated"))
-    monkeypatch.setattr("app.services.subscription_service.now_utc", lambda: START)
+    monkeypatch.setattr("app.services.subscription_maintenance.now_utc", lambda: START)
     sent = []
     def send(email, subject, body):
         sent.append(email)
@@ -192,7 +192,7 @@ def test_notification_retry_is_durable_and_sent_once(billing_db, monkeypatch):
     assert notification.last_error == "OSError"
     assert notification.sent_at is None
     later = START + timedelta(minutes=3)
-    monkeypatch.setattr("app.services.subscription_service.now_utc", lambda: later)
+    monkeypatch.setattr("app.services.subscription_maintenance.now_utc", lambda: later)
     subscription_maintenance.deliver(db, 1, notification.id)
     db.commit()
     subscription_maintenance.deliver(db, 1, notification.id)

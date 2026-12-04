@@ -21,10 +21,7 @@ from app.schemas.organization_member import (
     OrganizationMemberResponse,
 )
 
-import smtplib
 
-from app.models.organization import Organization
-from app.services.email_service import EmailService
 
 #Regroupe les endpoints des invitations
 router = APIRouter(
@@ -48,7 +45,7 @@ def create_invitation(
 ):
     try:
         # 1. Créer l'invitation et récupérer le token
-        invitation, token = (
+        invitation, _token = (
             OrganizationInvitationService.create_invitation(
                 db=db,
                 current_user_id=actor.id,
@@ -57,33 +54,6 @@ def create_invitation(
                 role=invitation_data.role,
             )
         )
-
-        # 2. Récupérer le nom de l'organisation
-        organization = db.get(Organization, organization_id)
-        organization_name = (
-            organization.name
-            if organization is not None
-            else "HelpDesk IA"
-        )
-
-        # 3. Envoyer l'email d'invitation
-        try:
-            EmailService.send_invitation_email(
-                to_email=str(invitation_data.email),
-                token=token,
-                organization_name=organization_name,
-            )
-
-        except (smtplib.SMTPException, OSError) as error:
-            # L'invitation est déjà enregistrée en base.
-            # Ne pas exposer le token ni les détails SMTP.
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=(
-                    "Invitation créée, mais l'envoi de "
-                    "l'email a échoué."
-                ),
-            ) from error
 
         return invitation
 
@@ -252,7 +222,7 @@ def resend_invitation(
 ):
     try:
         # 1. Générer un nouveau token
-        invitation, token = (
+        invitation, _token = (
             OrganizationInvitationService.resend_invitation(
                 db=db,
                 current_user_id=actor.id,
@@ -261,36 +231,6 @@ def resend_invitation(
             )
         )
 
-        # 2. Récupérer le nom de l'organisation
-        organization = db.get(
-            Organization,
-            organization_id,
-        )
-
-        organization_name = (
-            organization.name
-            if organization
-            else "HelpDesk IA"
-        )
-
-        # 3. Envoyer le nouveau lien par email
-        try:
-            EmailService.send_invitation_email(
-                to_email=invitation.email,
-                token=token,
-                organization_name=organization_name,
-            )
-
-        except (smtplib.SMTPException, OSError):
-            raise HTTPException(
-                status_code=503,
-                detail=(
-                    "Le nouveau token a été enregistré, "
-                    "mais l'envoi de l'email a échoué."
-                ),
-            )
-
-        # 4. Retourner l'invitation sans le token
         return invitation
 
     except PermissionError as exc:

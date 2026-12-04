@@ -1,6 +1,7 @@
+from app.services.mail_dispatch_service import new_invitation_secret, queue_mail
+from app.services.notification_service import notify_roles
 from app.services.subscription_service import SubscriptionService
 import hashlib
-import secrets
 
 from datetime import datetime, timedelta, timezone
 
@@ -147,7 +148,7 @@ class OrganizationInvitationService:
             # 8. Générer un token sécurisé
             SubscriptionService(db, organization_id).check_member(role, invitation=True)
 
-            token = secrets.token_urlsafe(32)
+            nonce, token = new_invitation_secret()
 
             # 9. Stocker uniquement son hash
             token_hash = hashlib.sha256(
@@ -174,6 +175,10 @@ class OrganizationInvitationService:
                     invitation
                 )
             )
+
+            queue_mail(db, "invitation", invitation.id, invitation.email, nonce=nonce)
+            notify_roles(db, f"invitation:{invitation.id}:created", "invitation_created", organization_id,
+                         ("owner",), data={"invitation_id": invitation.id, "role": invitation.role})
 
             # 11. Valider la transaction
             db.commit()
@@ -355,6 +360,10 @@ class OrganizationInvitationService:
                 accepted_at=now
             )
 
+            notify_roles(db, f"invitation:{invitation.id}:accepted", "invitation_accepted", organization_id,
+                         ("owner",), data={"invitation_id": invitation.id, "membership_id": membership.id})
+            SubscriptionService(db, organization_id).alert_resource_quota(invitation.role)
+
             # 10. Valider les deux opérations ensemble
             db.commit()
             db.refresh(membership)
@@ -453,6 +462,8 @@ class OrganizationInvitationService:
             )
 
             # 7. Valider la transaction
+            notify_roles(db, f"invitation:{invitation.id}:revoked", "invitation_revoked", organization_id,
+                         ("owner",), data={"invitation_id": invitation.id})
             db.commit()
             db.refresh(invitation)
 
@@ -633,7 +644,7 @@ class OrganizationInvitationService:
             )
 
             # 8. Générer un nouveau token sécurisé
-            token = secrets.token_urlsafe(32)
+            nonce, token = new_invitation_secret()
 
             token_hash = hashlib.sha256(
                 token.encode("utf-8")
@@ -652,6 +663,10 @@ class OrganizationInvitationService:
 
             # 10. Enregistrer la date du renvoi
             invitation.last_sent_at = now
+
+            queue_mail(db, "invitation", invitation.id, invitation.email, nonce=nonce)
+            notify_roles(db, f"invitation:{invitation.id}:resent:{now.isoformat()}", "invitation_resent",
+                         organization_id, ("owner",), data={"invitation_id": invitation.id})
 
             # 11. Valider la transaction
             db.commit()

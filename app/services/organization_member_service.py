@@ -1,3 +1,6 @@
+from uuid import uuid4
+
+from app.services.notification_service import notify_roles
 from app.services.subscription_service import SubscriptionService
 from sqlalchemy.orm import Session
 from sqlalchemy import select
@@ -148,6 +151,9 @@ class OrganizationMemberService:
                 )
 
             # 11. Valider la transaction
+            notify_roles(db, f"membership:{membership.id}:{uuid4().hex}", "membership_added", organization_id,
+                         ("owner",), data={"membership_id": membership.id})
+            SubscriptionService(db, organization_id).alert_resource_quota(role)
             db.commit()
             db.refresh(membership)
 
@@ -302,6 +308,8 @@ class OrganizationMemberService:
             # 6. Valider la transaction
             from app.services.ticket_workflow_service import redistribute
             redistribute(db, organization_id)
+            notify_roles(db, f"membership:{target.id}:{uuid4().hex}", "membership_deactivated", organization_id,
+                         ("owner",), data={"membership_id": target.id})
             db.commit()
             db.refresh(target)
 
@@ -411,6 +419,9 @@ class OrganizationMemberService:
 
             from app.services.ticket_workflow_service import redistribute
             redistribute(db, organization_id)
+            notify_roles(db, f"membership:{new_owner.id}:{uuid4().hex}", "ownership_transferred", organization_id,
+                         ("owner",), data={"membership_id": new_owner.id})
+            subscriptions.alert_resource_quota("admin")
             db.commit()
 
             db.refresh(old_owner)
@@ -483,7 +494,8 @@ class OrganizationMemberService:
                     "L'Owner ne peut pas modifier son propre rôle ici."
                 )
 
-            if new_role != target.role:
+            role_changed = new_role != target.role
+            if role_changed:
                 SubscriptionService(db, organization_id).check_member(new_role, target.id)
                 target.quota_suspended = False
 
@@ -493,6 +505,10 @@ class OrganizationMemberService:
 
             from app.services.ticket_workflow_service import redistribute
             redistribute(db, organization_id)
+            if role_changed:
+                notify_roles(db, f"membership:{target.id}:{uuid4().hex}", "membership_role_changed", organization_id,
+                             ("owner",), data={"membership_id": target.id})
+                SubscriptionService(db, organization_id).alert_resource_quota(new_role)
             db.commit()
             db.refresh(target)
 

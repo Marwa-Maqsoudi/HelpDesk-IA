@@ -1,5 +1,4 @@
 from app.services.subscription_service import SubscriptionService
-import logging
 import re
 import unicodedata
 from datetime import datetime, timezone
@@ -10,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.schemas.organization_request import VisitorOrganizationRequestCreate
-from app.services.email_service import EmailService
+from app.services.mail_dispatch_service import queue_mail
+from app.services.notification_service import notify_personal, notify_platform
 from app.models.organization import Organization
 from app.models.organization_member import OrganizationMember
 from app.models.organization_request import OrganizationRequest
@@ -19,7 +19,6 @@ from app.repositories import organization_request_repository
 
 from app.models.user import User
 
-logger = logging.getLogger(__name__)
 
 # Transformer le nom d'une organisation en slug utilisable dans une URL.
 def make_slug(value: str) -> str:
@@ -79,6 +78,9 @@ class OrganizationRequestService:
         )
         try:
             organization_request_repository.create(self.db, request)
+            queue_mail(self.db, "request_received", request.id, email)
+            notify_platform(self.db, f"organization-request:{request.id}:received", "organization_request_received",
+                            data={"request_id": request.id})
             self.db.commit()
         except IntegrityError as error:
             self.db.rollback()
@@ -92,15 +94,6 @@ class OrganizationRequestService:
             return request
         return None
 
-    @classmethod
-    def notify_received(cls, email: str, request_id: int) -> None:
-        cls._notify(
-            email,
-            "Demande d'organisation reçue",
-            "Votre demande est en attente de décision.",
-            request_id,
-        )
-
     def _get_pending_for_update(self, request_id: int) -> OrganizationRequest:
         request = self.db.scalar(
             select(OrganizationRequest)
@@ -113,15 +106,6 @@ class OrganizationRequestService:
         if request.status != "pending":
             raise ValueError("Cette demande a déjà été traitée.")
         return request
-
-    @staticmethod
-    def _notify(email: str | None, subject: str, body: str, request_id: int) -> None:
-        if email is None:
-            return
-        try:
-            EmailService.send_email(email, subject, body)
-        except (OSError, ValueError):
-            logger.warning("Notification de la demande %s en échec (%s).", request_id, subject)
 
     # Créer une demande d'organisation.
     def create_request(self, data: dict, requested_by: int):
@@ -170,6 +154,9 @@ class OrganizationRequestService:
 
         try:
             organization_request_repository.create(self.db, request)
+            queue_mail(self.db, "request_received", request.id, user.email)
+            notify_platform(self.db, f"organization-request:{request.id}:received", "organization_request_received",
+                            data={"request_id": request.id})
             self.db.commit()
             self.db.refresh(request)
             return request
@@ -240,6 +227,11 @@ class OrganizationRequestService:
             SubscriptionService(self.db, organization.id).initialize(datetime.now(timezone.utc))
             request.organization_id = organization.id
             request.applicant_password_hash = None
+            queue_mail(self.db, "request_approved", request.id, email)
+            notify_platform(self.db, f"organization-request:{request.id}:approved", "organization_request_approved",
+                            data={"request_id": request.id})
+            notify_personal(self.db, request.requested_by, f"personal-request:{request.id}:approved",
+                            "organization_request_approved", data={"request_id": request.id})
             self.db.commit()
         except IntegrityError as error:
             self.db.rollback()
@@ -251,8 +243,6 @@ class OrganizationRequestService:
             self.db.rollback()
             raise
 
-        self._notify(email, "Demande d'organisation approuvée",
-                     "Votre organisation a été créée. Vous pouvez vous connecter à HelpDesk IA.", request_id)
         self.db.refresh(request)
         return request
 
@@ -285,12 +275,16 @@ class OrganizationRequestService:
             request.reviewed_at = datetime.now(timezone.utc)
             request.rejection_reason = reason
             request.applicant_password_hash = None
+            queue_mail(self.db, "request_rejected", request.id, email)
+            notify_platform(self.db, f"organization-request:{request.id}:rejected", "organization_request_rejected",
+                            data={"request_id": request.id})
+            notify_personal(self.db, request.requested_by, f"personal-request:{request.id}:rejected",
+                            "organization_request_rejected", data={"request_id": request.id})
             self.db.commit()
         except Exception:
             self.db.rollback()
             raise
 
-        self._notify(email, "Demande d'organisation refusée", reason, request_id)
         self.db.refresh(request)
         return request
 

@@ -27,3 +27,5 @@ from .subscription import Plan, Subscription, MonthlyUsage, SimulatedPayment, Su
 from . import public_portal
 
 from . import ticket_workflow
+
+from app.models.notification import MailDispatch, Notification

@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.services.notification_service import notify_roles
 from app.models.knowledge import KnowledgeDocument
 from app.models.organization import Organization
 from app.models.organization_invitation import OrganizationInvitation
@@ -110,6 +111,10 @@ class SubscriptionService:
             self.record("returned_to_free", "pro", "free", now, period_end=end)
             usage = self.usage(free, now)
             excess = ", ".join(usage["required_actions"]) or "aucune"
+            for resource in ("agents", "admins", "documents"):
+                stats = usage[resource]
+                self.notify_quota(resource, stats["operational"] + stats["suspended"], stats["limit"], free.code, now)
+            self.notify_quota("tickets", usage["tickets"]["used"], free.tickets, free.code, now)
             self.cancel_reminders()
             self.notify("expired", end.isoformat(), now, "Retour à Free",
                         f"{org.name} est repassée à Free. Limites : {free.tickets} tickets/mois, "
@@ -237,7 +242,27 @@ class SubscriptionService:
         if usage.tickets >= plan.tickets:
             raise problem("ticket_quota_reached", "Quota mensuel de tickets atteint.", limit=plan.tickets)
         usage.tickets += 1
+        self.notify_quota("tickets", usage.tickets, plan.tickets, plan.code, now)
         return now
+
+    def notify_quota(self, resource, used, limit, plan, at):
+        if limit <= 0 or used * 100 < limit * 80:
+            return
+        month = at.strftime("%Y-%m")
+        for threshold in (80, 100):
+            if used * 100 >= limit * threshold:
+                notify_roles(self.db, f"quota:{self.organization_id}:{plan}:{resource}:{month}:{threshold}",
+                             "quota_threshold", self.organization_id, ("owner",),
+                             data={"resource": resource, "used": used, "limit": limit, "threshold": threshold})
+
+    def alert_resource_quota(self, resource):
+        _, plan, at = self.effective()
+        key = {"admin": "admins", "member": "agents", "documents": "documents"}.get(resource)
+        if key is None:
+            return
+        statement = self.documents() if resource == "documents" else self.members(resource)
+        used = self.db.scalar(statement.with_only_columns(func.count(), maintain_column_froms=True))
+        self.notify_quota(key, used, getattr(plan, key), plan.code, at)
 
     def usage(self, plan: Plan, now: datetime) -> dict:
         usage = self.ticket_usage(now)
@@ -270,9 +295,14 @@ class SubscriptionService:
             SubscriptionNotification.event == "reminder", SubscriptionNotification.sent_at.is_(None),
         ).values(canceled=True))
 
-    def notify(self, event: str, identity: str, due_at: datetime, subject: str, body: str) -> None:
+    def notify(self, event: str, identity: str, due_at: datetime, subject: str, body: str,
+               *, in_app: bool = True) -> None:
+        key = f"{self.organization_id}:{event}:{identity}"
+        if in_app and event != "reminder":
+            notify_roles(self.db, f"subscription:{key}", f"subscription_{event}", self.organization_id,
+                         ("owner",), data={"event": event})
         self.db.add(SubscriptionNotification(
-            organization_id=self.organization_id, key=f"{self.organization_id}:{event}:{identity}",
+            organization_id=self.organization_id, key=key,
             event=event, due_at=due_at, subject=subject, body=body,
         ))
 
@@ -304,7 +334,11 @@ class SubscriptionService:
         )
         self.db.add(payment)
         self.db.flush()
+        notify_roles(self.db, f"payment:{payment.id}", f"payment_{status}", self.organization_id,
+                     ("owner",), data={"payment_id": payment.id, "simulated": True, "reference": payment.reference})
         if status == "failed":
+            self.notify("payment_failed", payment.reference, now, "Paiement simulé échoué",
+                        f"Le paiement simulé a échoué. Référence : {payment.reference}.", in_app=False)
             return payment
         old = subscription.plan_code
         start = utc(subscription.ends_at) if old == "pro" else now

@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.repositories import organization_repository
+from app.services.notification_service import notify_platform
 
 
 class OrganizationService:
@@ -97,6 +98,8 @@ class OrganizationService:
                 {"is_active": False},
             )
 
+            notify_platform(self.db, f"organization:{organization_id}:deactivated", "organization_deactivated",
+                            data={"organization_id": organization_id})
             self.db.commit()
             self.db.refresh(organization)
 

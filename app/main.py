@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
+from app.controllers.notification_controller import router as notification_router
 from app.controllers.statistics_controller import router as statistics_router
 from app.controllers.subscription_controller import router as subscription_router
 from app.controllers.knowledge_controller import router as knowledge_router
@@ -58,6 +59,7 @@ app.include_router(ticket_answers_router)
 app.include_router(knowledge_router)
 app.include_router(subscription_router)
 app.include_router(statistics_router)
+app.include_router(notification_router)
 
 # ROUTER :ORGANIZATIONS
 app.include_router(organizations_router)

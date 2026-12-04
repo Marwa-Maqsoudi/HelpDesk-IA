@@ -13,6 +13,7 @@ from app.ai.retrieval.embeddings import encode_texts, load_embedder
 from app.ai.retrieval.extraction import DocumentContentError, extract_text
 from app.ai.retrieval.storage import KnowledgeStorage
 from app.database import SessionLocal
+from app.services.notification_service import notify_roles
 from app.services.subscription_service import SubscriptionService
 from app.models.knowledge import KnowledgeChunk, KnowledgeDocument
 from app.models.organization import Organization
@@ -107,6 +108,8 @@ def index_document(organization_id: int, document_id: int) -> None:
             document.status = "ready"
             document.processed_at = datetime.now(timezone.utc)
             document.processing_token = None
+            notify_roles(db, f"index:{document_id}:{attempt}", "document_indexed", organization_id,
+                         ("admin", "owner"), data={"document_id": document_id})
     except Exception as error:
         with SessionLocal.begin() as db:
             document = get_document(db, organization_id, document_id, lock=True)
@@ -117,6 +120,8 @@ def index_document(organization_id: int, document_id: int) -> None:
                     str(error) if isinstance(error, DocumentContentError)
                     else "Le traitement documentaire a échoué."
                 )
+                notify_roles(db, f"index:{document_id}:{attempt}", "document_index_failed", organization_id,
+                             ("admin", "owner"), data={"document_id": document_id})
         logger.warning("Indexation en échec pour le document %s (%s).",
                        document_id, type(error).__name__)
         if not isinstance(error, DocumentContentError):

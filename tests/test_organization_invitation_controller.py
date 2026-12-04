@@ -62,7 +62,7 @@ def test_owner_can_create_invitation():
             return_value=(invitation, "secret-token"),
         ) as mock_create, patch.object(
             EmailService,
-            "send_invitation_email",
+            "send_email",
         ) as mock_email:
 
             response = client.post(
@@ -89,11 +89,7 @@ def test_owner_can_create_invitation():
         )
 
         # Vérifier l'envoi de l'email
-        mock_email.assert_called_once_with(
-            to_email="invite@example.com",
-            token="secret-token",
-            organization_name="Entreprise Demo",
-        )
+        mock_email.assert_not_called()
 
     finally:
         app.dependency_overrides.clear()
@@ -426,7 +422,7 @@ def test_revoke_invitation_permission_denied():
 # ---------------------------------------------------------
 # 12. Échec de l'envoi de l'email d'invitation
 # ---------------------------------------------------------
-def test_create_invitation_email_failure():
+def test_create_invitation_does_not_call_smtp():
     fake_actor = type("FakeUser", (), {"id": 1})()
 
     fake_db = Mock()
@@ -456,7 +452,7 @@ def test_create_invitation_email_failure():
             return_value=(invitation, "secret-token"),
         ) as mock_create, patch.object(
             EmailService,
-            "send_invitation_email",
+            "send_email",
             side_effect=smtplib.SMTPException(
                 "Serveur SMTP indisponible"
             ),
@@ -470,24 +466,13 @@ def test_create_invitation_email_failure():
                 },
             )
 
-        # Vérifier le code HTTP
-        assert response.status_code == 503
-
-        # Vérifier le message d'erreur
-        assert response.json()["detail"] == (
-            "Invitation créée, mais l'envoi de "
-            "l'email a échoué."
-        )
+        assert response.status_code == 201
 
         # Vérifier que l'invitation a été créée
         mock_create.assert_called_once()
 
         # Vérifier que l'envoi a été tenté
-        mock_email.assert_called_once_with(
-            to_email="invite@example.com",
-            token="secret-token",
-            organization_name="Entreprise Demo",
-        )
+        mock_email.assert_not_called()
 
         # Ne jamais exposer le token secret
         assert "secret-token" not in response.text
@@ -527,9 +512,9 @@ def test_resend_invitation_owner_success():
             "app.controllers.organization_invitation_controller."
             "OrganizationInvitationService.resend_invitation",
             return_value=(invitation, "new-secret-token"),
-        ) as mock_resend, patch(
-            "app.controllers.organization_invitation_controller."
-            "EmailService.send_invitation_email",
+        ) as mock_resend, patch.object(
+            EmailService,
+            "send_email",
         ) as mock_email:
 
             response = TestClient(app).post(
@@ -551,11 +536,7 @@ def test_resend_invitation_owner_success():
             invitation_id=10,
         )
 
-        mock_email.assert_called_once_with(
-            to_email="invite@example.com",
-            token="new-secret-token",
-            organization_name="Entreprise Demo",
-        )
+        mock_email.assert_not_called()
 
     finally:
         app.dependency_overrides.clear()
@@ -628,7 +609,7 @@ def test_resend_invitation_invalid():
 #Échec de l'envoi SMTP
 #---------------------------------------
 
-def test_resend_invitation_email_failure():
+def test_resend_invitation_does_not_call_smtp():
     now = datetime.now(timezone.utc)
 
     invitation = Mock()
@@ -656,9 +637,9 @@ def test_resend_invitation_email_failure():
             "app.controllers.organization_invitation_controller."
             "OrganizationInvitationService.resend_invitation",
             return_value=(invitation, "new-secret-token"),
-        ), patch(
-            "app.controllers.organization_invitation_controller."
-            "EmailService.send_invitation_email",
+        ), patch.object(
+            EmailService,
+            "send_email",
             side_effect=smtplib.SMTPException(
                 "SMTP indisponible"
             ),
@@ -667,7 +648,7 @@ def test_resend_invitation_email_failure():
                 "/organizations/1/invitations/10/resend"
             )
 
-        assert response.status_code == 503
+        assert response.status_code == 200
         assert "new-secret-token" not in response.text
         assert "token" not in response.json()
 
