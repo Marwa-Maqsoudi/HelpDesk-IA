@@ -182,7 +182,7 @@ Voir [l’audit](audit-backend.md) et [la feuille de route](implementation-roadm
 
 ## Mise à jour après A2
 
-Le tableau A1 demeure le relevé du commit d’audit. A2 livre les neuf opérations publiques et d’upload listées dans le [contrat A2](mission-a2-public-portal.md#api-livrée). Le dépôt historique `POST /tickets/` exige désormais JWT et adhésion opérationnelle, retourne 202 et requiert la même confirmation que le portail. `GET /tickets/` accepte `unassigned=true` pour Owner/Admin. `PATCH /organizations/{organization_id}` expose `public_description` et le logo est modifié via multipart dédié. Le changement de mot de passe rend le JWT antérieur invalide. Les contrats effectivement livrés en A3 sont détaillés ci-dessous. Les projets A4–A6 restent des contrats cibles.
+Le tableau A1 demeure le relevé du commit d’audit. A2 livre les neuf opérations publiques et d’upload listées dans le [contrat A2](mission-a2-public-portal.md#api-livrée). Le dépôt historique `POST /tickets/` exige désormais JWT et adhésion opérationnelle, retourne 202 et requiert la même confirmation que le portail. `GET /tickets/` accepte `unassigned=true` pour Owner/Admin. `PATCH /organizations/{organization_id}` expose `public_description` et le logo est modifié via multipart dédié. Le changement de mot de passe rend le JWT antérieur invalide. Les contrats effectivement livrés en A3 sont détaillés ci-dessous. Les contrats livrés en A4 figurent en fin de document. Les projets A5–A6 restent des contrats cibles.
 
 ## Contrats livrés en A3
 
@@ -224,3 +224,28 @@ Une version absente ou invalide renvoie 422. Après le contrôle du périmètre 
 Le frontend capture la version du ticket au moment où l’Agent ou le superviseur ouvre l’action, puis l’envoie avec la décision. Après succès, il utilise la version du `TicketResponse` ou recharge le ticket si la réponse est un DTO de traitement, de réponse ou de publication. À réception de `stale_ticket_version`, il recharge le ticket et ses données liées, conserve la saisie locale et demande de réexaminer la décision avant une nouvelle action. Une actualisation en arrière-plan ne doit pas remplacer la version associée à un formulaire déjà ouvert.
 
 Une correction de classification ou une relance à l’étape de classification renseigne `obsolete_at` sur les propositions IA dépendantes du cycle en cours. Elles restent dans l’historique. Les opérations de revue, validation et publication les refusent avec `409 answer_stale`. Une dépendance RAG qui a changé peut entraîner `409 answer_sources_changed` avant validation ou publication. Les réponses manuelles, les corrections humaines et les instantanés déjà publiés sont conservés.
+
+## Contrats livrés en A4
+
+Les cinq routes statistiques et exports acceptent `start` et `end` au format `YYYY-MM-DD`. Elles filtrent les événements à partir de minuit UTC de `start` inclus et jusqu’à minuit UTC de `end` exclu. La période couvre entre 1 et 366 jours. Par défaut, `end` vaut demain en UTC et `start` vaut 30 jours avant `end`. Les routes avec une liste récente acceptent `limit` de 1 à 25, par défaut 10. Une période invalide renvoie 422.
+
+| GET | Accès | Réponse |
+|---|---|---|
+| `/organizations/{organization_id}/statistics` | Admin ou Owner opérationnel | `OrganizationStatistics` avec `tickets`, `operational_tickets`, `recent_tickets`, `operational_members`, `documents`, `usage` et `advanced` (nul en Free). Accepte `limit`. |
+| `/me/ticket-statistics` | Agent opérationnel, `organization_id` requis en query | `PersonalStatistics` avec `tickets`, `operational_tickets`, `recent_activity` et `advanced` (nul en Free). Accepte `limit`. |
+| `/admin/statistics` | Superadmin | `PlatformStatistics` avec agrégats de comptes, adhésions, demandes, offres, abonnements, paiements simulés et tickets. |
+| `/organizations/{organization_id}/exports/{format}` | Admin ou Owner opérationnel, Pro | Export des mêmes indicateurs. `format` vaut `csv` ou `pdf`. Accepte `limit`. |
+| `/admin/exports/{format}` | Superadmin | Export des mêmes agrégats plateforme en CSV ou PDF. |
+| `/organizations/{organization_id}/subscription/payments/{payment_id}/receipt` | Owner opérationnel, Free ou Pro | PDF d’un paiement simulé réussi du tenant. `payment_id` numérique. |
+
+Sans JWT valide, réponse 401. Le service renvoie 403 pour un rôle insuffisant, un état non opérationnel ou un export Free (`export_requires_pro`). Un tenant hors périmètre peut renvoyer 404. Un paiement échoué, absent ou d’un autre tenant renvoie `404 receipt_not_found` pour un Owner autorisé sur le tenant demandé. Les PDF renvoient 503 (`pdf_unavailable`) si ReportLab manque. Un export trop volumineux renvoie `422 export_too_large`. Les téléchargements utilisent `Content-Disposition: attachment` et `Cache-Control: private, no-store`. Le CSV utilise UTF-8 avec BOM et le séparateur point-virgule.
+
+Les dates, dénominateurs, règles d’attribution et exclusions sont définis dans le [rapport A4](mission-a4-statistics-exports-receipts.md).
+
+### Archives, compteurs IA et disponibilité des données
+
+Dans les trois périmètres, `tickets` est le volume des tickets créés dans la fenêtre, archives incluses. Les ventilations reflètent le statut, l’urgence et l’affectation enregistrés à la consultation. `operational_tickets` est le stock courant des tickets non archivés et couvre toutes les dates de création. Le stock personnel reste limité aux tickets attribués à l’Agent. `recent_tickets` et `recent_activity` restent bornés à la période et excluent les archives. Les quotas mensuels utilisent le compteur d’admission, indépendant de la sélection de dates et de l’archivage.
+
+`advanced.ai` expose `failed_attempts` (événements d’échec), `exhausted_runs` (sous-ensemble des tentatives qui terminent un traitement) et `failed_proposals` (propositions enregistrées à l’état `failed`). Ces compteurs se recoupent potentiellement et ne sont pas additionnés. Le taux reste `accepted / reviewed`, où `reviewed` inclut les décisions acceptées, corrigées et rejetées, avec `null` si aucune décision n’est présente.
+
+Le reçu conserve le montant, la devise, la référence, l’opération et l’horodatage enregistrés. Le plan provient de l’historique lié au paiement. En l’absence de cet historique, le reçu affiche « Indisponible ». Le nom d’organisation est celui du profil courant. Les PDF préservent les accents français et affichent `?` pour les caractères hors de l’encodage pris en charge. Les CSV gardent le texte Unicode.
