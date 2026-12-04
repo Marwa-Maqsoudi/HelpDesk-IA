@@ -133,7 +133,7 @@ def update_organization(
         )
 
     try:
-        values = data.model_dump(exclude_unset=True)
+        values = data.model_dump(exclude_unset=True, exclude={"logo_url"})
         return service.update_organization(organization_id, values)
 
     except ValueError as error:

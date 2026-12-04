@@ -170,3 +170,28 @@ def test_concurrent_role_changes_cannot_exceed_pro(quota_tenant):
         return "changed"
 
     assert sorted(race(change)) == ["agent_quota_reached", "changed"]
+
+
+def test_concurrent_external_confirmation_debits_once(quota_tenant, monkeypatch):
+    from app.models.public_portal import PortalMail, PublicDeposit
+    from app.schemas.public_portal import DepositRequest
+    from app.services.public_portal_service import confirm, mail_token, submit
+
+    monkeypatch.setenv("PORTAL_TOKEN_KEY", "test-fixtures-only-" * 4)
+    organization_id, _ = quota_tenant
+    with SessionLocal() as db:
+        verify_test_database(db)
+        slug = db.get(Organization, organization_id).slug
+        submit(db, slug, DepositRequest(email="customer@example.org", subject="Test", description="Test"))
+        outbox = db.scalar(select(PortalMail).join(PublicDeposit).where(PublicDeposit.organization_id == organization_id))
+        token = mail_token(outbox.kind, outbox.nonce)
+
+    def operation(db, _):
+        confirm(db, token)
+        return "created"
+
+    assert sorted(race(operation)) == ["confirmation_invalid", "created"]
+    with SessionLocal() as db:
+        verify_test_database(db)
+        assert db.scalar(select(func.count(Ticket.id)).where(Ticket.organization_id == organization_id)) == 1
+        assert db.scalar(select(MonthlyUsage.tickets).where(MonthlyUsage.organization_id == organization_id)) == 1

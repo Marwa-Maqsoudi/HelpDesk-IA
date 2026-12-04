@@ -16,6 +16,7 @@ from app.models import Organization, OrganizationMember, OrganizationRequest, Us
 
 @pytest.fixture
 def request_routes_client(monkeypatch):
+    monkeypatch.setattr("app.controllers.auth_controller.enforce_limit", lambda *_: None)
     monkeypatch.setattr(EmailService, 'send_email', lambda *args: None)
     engine = create_engine(
         "sqlite+pysqlite:///:memory:",

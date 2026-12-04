@@ -1,3 +1,4 @@
+from app.services.public_portal_mail import poll_portal_mail
 """Poll durable subscription work. Business events commit before delivery."""
 
 from datetime import timedelta
@@ -87,6 +88,7 @@ if __name__ == "__main__":
     while True:
         try:
             run_once()
+            poll_portal_mail(SessionLocal)
         except Exception:
             logger.exception("Échec du cycle de maintenance des abonnements.")
         sleep(interval)

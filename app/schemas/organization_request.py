@@ -13,10 +13,7 @@ class OrganizationRequestCreate(BaseModel):
     organization_type: str = Field(min_length=2, max_length=100)
     description: str = Field(min_length=10, max_length=2000)
     slug: str | None = Field(default=None, min_length=1, max_length=100)
-    logo_url: str | None = Field(
-        default=None, max_length=500,
-        pattern=r"^/media/logos/[a-f0-9]{32}\.(png|jpg|webp)$",
-    )
+    logo_url: None = None
 
 
 class VisitorOrganizationRequestCreate(OrganizationRequestCreate):

@@ -39,6 +39,9 @@ class Organization(Base):
         nullable=False
     )
 
+    public_description: Mapped[str | None] = mapped_column(Text)
+    managed_logo_key: Mapped[str | None] = mapped_column(String(36), unique=True)
+
     logo_url: Mapped[str | None] = mapped_column(
         String(500),
         nullable=True

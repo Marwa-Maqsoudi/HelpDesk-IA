@@ -18,6 +18,7 @@ class OrganizationResponse(BaseModel):
     description: str
     slug: str
     logo_url: str | None
+    public_description: str | None = None
     is_active: bool
     created_at: datetime
     updated_at: datetime
@@ -28,5 +29,6 @@ class OrganizationUpdate(BaseModel):
     email: EmailStr | None = None
     organization_type: str | None = Field(default=None, max_length=100)
     description: str | None = Field(default=None, min_length=10, max_length=2000)
-    logo_url: str | None = Field(default=None, max_length=500)
+    public_description: str | None = Field(default=None, max_length=2000)
+    logo_url: None = None
     model_config = ConfigDict(str_strip_whitespace=True) # permet de supprimer les espaces au début et à la fin des chaînes

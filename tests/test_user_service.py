@@ -375,7 +375,10 @@ def test_change_password():
     ) is True
 
     db.commit.assert_called_once()
-    db.refresh.assert_called_once_with(user)
+    assert user.auth_version == 1
+    assert db.refresh.call_count == 2
+    db.refresh.assert_any_call(user, with_for_update=True)
+    db.refresh.assert_any_call(user)
 
 
 def test_change_password_rollback():

@@ -1,3 +1,6 @@
+from app.controllers.organization_logo_controller import router as organization_logo_router
+from app.core.portal_security import PortalRequestBounds
+from app.controllers.public_portal_controller import router as public_portal_router
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -46,6 +49,9 @@ async def database_conflict(request: Request, error: IntegrityError):
 
 
 # ROUTER : TICKETS
+app.add_middleware(PortalRequestBounds)
+app.include_router(public_portal_router)
+app.include_router(organization_logo_router)
 app.include_router(tickets_router)
 app.include_router(ticket_answers_router)
 app.include_router(knowledge_router)

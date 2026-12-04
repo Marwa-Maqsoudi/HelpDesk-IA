@@ -59,6 +59,8 @@ class Ticket(Base):
         index=True
     )
 
+    portal_origin: Mapped[str | None] = mapped_column(String(16))
+
     # Informations du client
     requester_name: Mapped[str] = mapped_column(
         String(150),

@@ -169,9 +169,11 @@ class UserService:
             raise ValueError("Current password is incorrect")
 
         try:
-            user.password_hash = self.hash_password(
-                password_data.new_password
-            )
+            self.db.refresh(user, with_for_update=True)
+            if not self.verify_password(password_data.current_password, user.password_hash):
+                raise ValueError("Current password is incorrect")
+            user.password_hash = self.hash_password(password_data.new_password)
+            user.auth_version = (user.auth_version or 0) + 1
 
             self.db.commit()
             self.db.refresh(user)

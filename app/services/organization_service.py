@@ -31,7 +31,7 @@ class OrganizationService:
             "email",
             "organization_type",
             "description",
-            "logo_url",
+            "public_description",
         }
 
         # Refuser les champs non autorisés.

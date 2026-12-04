@@ -82,6 +82,10 @@ class TicketService:
         data: TicketCreate
     ) -> Ticket:
 
+        return self._save_ticket(lambda: self.admit_ticket(organization_id, data))
+
+    def admit_ticket(self, organization_id: int, data: TicketCreate, *, verified_portal: bool = False) -> Ticket:
+        """Insert and debit under the tenant lock; the caller owns the transaction."""
         # Verifier que l'organisation existe
         organization = self.db.execute(
             select(Organization)
@@ -104,7 +108,7 @@ class TicketService:
         subscriptions = SubscriptionService(self.db, organization_id)
         subscription, _, _ = subscriptions.effective()
         active_members = get_active_members(self.db, organization_id)
-        if not active_members:
+        if not active_members and not verified_portal:
             if subscription.agent_selection_required:
                 raise problem("compliance_required", "L’Owner doit sélectionner les agents opérationnels.")
             if self.db.scalar(select(OrganizationMember.id).join(User).where(
@@ -118,27 +122,29 @@ class TicketService:
             raise ValueError(
                 "Impossible de créer le ticket : aucun Member actif n'est affecté à cette organisation."
             )
-        loads = dict(self.db.execute(
-            select(Ticket.assigned_to, func.count(Ticket.id))
-            .where(
-                Ticket.organization_id == organization_id, Ticket.is_deleted.is_(False),
-                Ticket.status.in_(("open", "pending")),
-            ).group_by(Ticket.assigned_to)
-        ).all())
-        selected = min(active_members, key=lambda member: (loads.get(member.user_id, 0), member.id))
-        assigned_member = self.db.execute(
-            select(User)
-            .where(
-                User.id == selected.user_id,
-                User.is_active.is_(True),
-            )
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        ).scalar_one_or_none()
-        if assigned_member is None:
-            raise ValueError(
-                "Impossible de créer le ticket : le compte global du Member est inactif."
-            )
+        assigned_member = None
+        if active_members:
+            loads = dict(self.db.execute(
+                select(Ticket.assigned_to, func.count(Ticket.id))
+                .where(
+                    Ticket.organization_id == organization_id, Ticket.is_deleted.is_(False),
+                    Ticket.status.in_(("open", "pending")),
+                ).group_by(Ticket.assigned_to)
+            ).all())
+            selected = min(active_members, key=lambda member: (loads.get(member.user_id, 0), member.id))
+            assigned_member = self.db.execute(
+                select(User)
+                .where(
+                    User.id == selected.user_id,
+                    User.is_active.is_(True),
+                )
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalar_one_or_none()
+            if assigned_member is None and not verified_portal:
+                raise ValueError(
+                    "Impossible de créer le ticket : le compte global du Member est inactif."
+                )
 
         created_at = subscriptions.consume_ticket()
         ticket_data = data.model_dump()
@@ -148,20 +154,16 @@ class TicketService:
             "organization_id": organization_id,
             "created_at": created_at,
             "channel": data.channel,
-            "status": "open",
-            "assigned_to": assigned_member.id,
+            "status": "pending" if assigned_member is None else "open",
+            "assigned_to": assigned_member.id if assigned_member else None,
+            "portal_origin": "external" if verified_portal else None,
             "is_deleted": False,
             "deleted_at": None,
             "classification_status": "pending",
-            "classification_run": uuid4().hex,
+            "classification_run": uuid4().hex if assigned_member else None,
         })
 
-        return self._save_ticket(
-            lambda: repo.create_ticket(
-                self.db,
-                ticket_data
-            )
-        )
+        return repo.create_ticket(self.db, ticket_data)
 
     # ==========================================
     # READ : RECUPERER UN TICKET
@@ -199,7 +201,8 @@ class TicketService:
         assigned_to: int | None = None,
         search: str | None = None,
         skip: int = 0,
-        limit: int = 20
+        limit: int = 20,
+        unassigned: bool = False,
     ) -> list[Ticket]:
 
         self._validate_pagination(skip, limit)
@@ -214,6 +217,7 @@ class TicketService:
             channel=channel,
             assigned_to=assigned_to,
             search=search,
+            unassigned=unassigned,
             skip=skip,
             limit=limit
         )

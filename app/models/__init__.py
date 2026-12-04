@@ -23,3 +23,5 @@ __all__ = [
 ]
 
 from .subscription import Plan, Subscription, MonthlyUsage, SimulatedPayment, SubscriptionHistory, SubscriptionNotification
+
+from . import public_portal

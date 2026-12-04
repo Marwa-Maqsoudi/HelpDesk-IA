@@ -162,7 +162,7 @@ def ticket_query(ids, organization="alpha"):
 
 
 @pytest.mark.parametrize("organization", ["alpha", "inactive"])
-def test_creation_publique_et_validation_organisation(ticket_routes_client, organization):
+def test_creation_historique_refuse_les_visiteurs(ticket_routes_client, organization):
     client, _, ids, _ = ticket_routes_client
     app.dependency_overrides.pop(get_current_user)
 
@@ -177,10 +177,11 @@ def test_creation_publique_et_validation_organisation(ticket_routes_client, orga
         },
     )
 
-    assert response.status_code == (201 if organization == "alpha" else 400)
+    assert response.status_code == 401
 
 
-def test_creation_publique_refuse_organisation_inexistante(ticket_routes_client):
+def test_creation_historique_refuse_organisation_inexistante(ticket_routes_client, monkeypatch):
+    monkeypatch.setattr("app.controllers.ticket_controller.enforce_limit", lambda *_: None)
     client, _, _, _ = ticket_routes_client
     response = client.post(
         "/tickets/?organization_id=99999",
@@ -192,7 +193,7 @@ def test_creation_publique_refuse_organisation_inexistante(ticket_routes_client)
             "channel": "form",
         },
     )
-    assert response.status_code == 400
+    assert response.status_code == 404
 
 
 @pytest.mark.parametrize(

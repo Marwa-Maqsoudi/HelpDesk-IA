@@ -210,7 +210,6 @@ class OrganizationRequestService:
                 organization_type=request.organization_type,
                 description=request.description,
                 slug=slug,
-                logo_url=request.logo_url,
                 is_active=True,
             )
             organization_repository.create(self.db, organization)

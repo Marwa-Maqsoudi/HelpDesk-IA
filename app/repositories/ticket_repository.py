@@ -59,7 +59,8 @@ def get_all_tickets(
     assigned_to: int | None = None,
     search: str | None = None,
     skip: int = 0,
-    limit: int = 20
+    limit: int = 20,
+    unassigned: bool = False,
 ) -> list[Ticket]:
 
     query = select(Ticket).where(
@@ -82,6 +83,8 @@ def get_all_tickets(
     if channel is not None:
         query = query.where(Ticket.channel == channel)
 
+    if unassigned:
+        query = query.where(Ticket.assigned_to.is_(None))
     if assigned_to is not None:
         query = query.where(Ticket.assigned_to == assigned_to)
 

@@ -1,7 +1,10 @@
+from app.controllers.public_portal_controller import ACK
+from app.core.portal_security import enforce_limit
+from app.schemas.public_portal import Acknowledgement, DepositRequest
+from app.services.public_portal_service import submit
 from app.services.subscription_service import SubscriptionService, problem
-import os
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Request, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
@@ -99,29 +102,17 @@ def require_active_membership(
 # CREATE : CREER UN TICKET
 # ==========================================
 
-@router.post(
-    "/",
-    response_model=TicketResponse,
-    status_code=status.HTTP_201_CREATED
-)
+@router.post("/", response_model=Acknowledgement, status_code=202)
 def create_ticket(
-    data: TicketCreate,
-    background: BackgroundTasks,
-    organization_id: int = Query(gt=0),
-    service: TicketService = Depends(get_ticket_service)
+    data: TicketCreate, request: Request, organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db), actor: User = Depends(get_current_user),
 ):
-
-    try:
-        ticket = service.create_ticket(organization_id, data)
-        if os.environ.get("REDIS_URL") and ticket.classification_run:
-            background.add_task(enqueue_classification, organization_id, ticket.id, ticket.classification_run)
-        return ticket
-
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
+    enforce_limit(request, "deposit", 8)
+    require_active_membership(db, actor, organization_id)
+    org = db.get(Organization, organization_id)
+    submit(db, org.slug, DepositRequest(email=data.requester_email, subject=data.subject,
+                                      description=data.description, name=data.requester_name))
+    return ACK
 
 
 # ==========================================
@@ -172,13 +163,14 @@ def get_tickets(
         gt=0
     ),
     search: str | None = None,
+    unassigned: bool = False,
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     service: TicketService = Depends(get_ticket_service)
 ):
-    require_active_membership(db, current_user, organization_id)
+    require_active_membership(db, current_user, organization_id, {"owner", "admin"} if unassigned else None)
 
     return service.get_tickets(
         organization_id=organization_id,
@@ -188,6 +180,7 @@ def get_tickets(
         language=language,
         channel=channel,
         assigned_to=assigned_to,
+        unassigned=unassigned,
         search=search,
         skip=skip,
         limit=limit

@@ -179,3 +179,7 @@ Les notifications client passent par les événements publics et le mail vérifi
 - Pour les listes à offset actuelles, conserver `skip` et `limit` et représenter l’absence de total. Pour les nouveaux flux, cursor opaque. Dates ISO-8601 UTC à stocker et format local à afficher. Pour l’éditeur, utiliser texte échappé tant que le format enrichi n’est pas filtré côté serveur.
 
 Voir [l’audit](audit-backend.md) et [la feuille de route](implementation-roadmap.md).
+
+## Mise à jour après A2
+
+Le tableau A1 demeure le relevé du commit d’audit. A2 livre les neuf opérations publiques et d’upload listées dans le [contrat A2](mission-a2-public-portal.md#api-livrée). Le dépôt historique `POST /tickets/` exige désormais JWT et adhésion opérationnelle, retourne 202 et requiert la même confirmation que le portail. `GET /tickets/` accepte `unassigned=true` pour Owner/Admin. `PATCH /organizations/{organization_id}` expose `public_description` et le logo est modifié via multipart dédié. Le changement de mot de passe rend le JWT antérieur invalide. Les projets A3–A6 inscrits plus haut restent des contrats cibles, y compris la publication externe des réponses.
