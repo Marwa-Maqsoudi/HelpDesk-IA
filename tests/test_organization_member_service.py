@@ -1,7 +1,9 @@
 from fastapi import HTTPException
 
 import pytest
+from sqlalchemy import select
 
+from app.models.administration import AuditEvent
 from app.models.organization import Organization
 from app.models.organization_member import OrganizationMember
 from app.models.user import User
@@ -606,6 +608,14 @@ def test_transfer_ownership_success(db_session):
         role="member",
         is_active=True,
     ).count() == 0
+
+    audit = db_session.scalars(select(AuditEvent).where(
+        AuditEvent.organization_id == organization.id,
+        AuditEvent.action == "ownership_transferred",
+    )).one()
+    assert audit.actor_type == "user"
+    assert audit.actor_id == old_owner.id
+    assert audit.resource_id == new_membership.id
 
 
 def test_non_owner_cannot_transfer_ownership(db_session):

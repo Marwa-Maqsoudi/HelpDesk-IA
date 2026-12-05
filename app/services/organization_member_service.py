@@ -427,7 +427,7 @@ class OrganizationMemberService:
             notify_roles(db, f"membership:{new_owner.id}:{uuid4().hex}", "ownership_transferred", organization_id,
                          ("owner",), data={"membership_id": new_owner.id})
             subscriptions.alert_resource_quota("admin")
-            record_audit(db, "ownership_transferred", new_owner.id, actor_id=current_user_id,
+            record_audit(db, "ownership_transferred", new_owner.id, actor_id=current_owner_id,
                          organization_id=organization_id)
             db.commit()
 

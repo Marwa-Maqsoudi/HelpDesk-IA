@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from queue import SimpleQueue
 from threading import Event
 from time import monotonic, sleep
 import uuid
@@ -330,7 +331,7 @@ def test_approval_commits_first_then_deactivation_retries_and_cascades(
     invitation_deactivation_data
 ):
     data = invitation_deactivation_data
-    approval_holds_user = Event()
+    approval_progress = SimpleQueue()
     release_approval = Event()
     deactivation_pid = {}
     deactivation_ready = Event()
@@ -339,17 +340,18 @@ def test_approval_commits_first_then_deactivation_retries_and_cascades(
     def approve_worker():
         with SessionLocal() as db:
             _assert_isolated_postgres_database(db)
-            original_execute = db.execute
+            original_scalar = db.scalar
 
             def pause_after_owner_user_lock(statement, *args, **kwargs):
-                result = original_execute(statement, *args, **kwargs)
+                result = original_scalar(statement, *args, **kwargs)
                 if _is_locked_select(statement, User):
-                    approval_holds_user.set()
+                    assert result is not None and result.id == data["invitee_id"]
+                    approval_progress.put(True)
                     if not release_approval.wait(timeout=10):
                         raise TimeoutError("Timed out waiting to release approval locks")
                 return result
 
-            db.execute = pause_after_owner_user_lock
+            db.scalar = pause_after_owner_user_lock
             return OrganizationRequestService(db).approve_request(
                 data["request_id"], data["platform_admin_id"]
             )
@@ -372,9 +374,12 @@ def test_approval_commits_first_then_deactivation_retries_and_cascades(
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         approval = executor.submit(approve_worker)
+        approval.add_done_callback(lambda _: approval_progress.put(False))
         deactivation = None
         try:
-            assert approval_holds_user.wait(timeout=10)
+            if not approval_progress.get(timeout=10):
+                approval.result()
+                pytest.fail("L’approbation s’est terminée sans verrouiller le demandeur.")
             deactivation = executor.submit(deactivate_worker)
             assert deactivation_ready.wait(timeout=10)
             with SessionLocal() as monitor:

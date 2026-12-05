@@ -4,10 +4,14 @@ from time import monotonic, sleep
 import uuid
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.dialects import postgresql
 
+from app.controllers.user_controller import get_current_user
+from app.core.security import create_access_token
 from app.database import SessionLocal
+from app.models.administration import AuditEvent
 from app.models.organization import Organization
 from app.models.organization_member import OrganizationMember
 from app.models.user import User
@@ -16,6 +20,7 @@ from app.repositories.organization_member_repository import (
 )
 from app.repositories.user_repository import UserRepository
 from app.services.organization_member_service import OrganizationMemberService
+from app.services.subscription_service import SubscriptionService
 from app.services.user_service import UserService
 
 
@@ -133,12 +138,24 @@ def test_deactivation_after_completed_transfer_does_not_deactivate_organization(
     ownership_race_data,
 ):
     data = ownership_race_data
-    _transfer(data)
+    transferred_old_membership, _ = _transfer(data)
+    assert transferred_old_membership.role == "admin"
+    assert transferred_old_membership.is_active is True
+
+    with SessionLocal() as db:
+        _assert_isolated_postgres_database(db)
+        old_user = db.get(User, data["old_owner_id"])
+        old_auth_version = old_user.auth_version
+        old_token = create_access_token(old_user.id, old_auth_version)
+        assert get_current_user(token=old_token, db=db).id == old_user.id
+
     _deactivate_old_owner(data)
 
     with SessionLocal() as db:
         _assert_isolated_postgres_database(db)
         organization = db.get(Organization, data["organization_id"])
+        old_user = db.get(User, data["old_owner_id"])
+        new_user = db.get(User, data["new_owner_id"])
         old_membership = OrganizationMemberRepository.get_by_user_and_organization(
             db, data["old_owner_id"], data["organization_id"]
         )
@@ -146,10 +163,32 @@ def test_deactivation_after_completed_transfer_does_not_deactivate_organization(
             db, data["new_owner_id"], data["organization_id"]
         )
         assert organization.is_active is True
+        assert old_user.is_active is False
+        assert old_user.invitation_reactivation_allowed is True
+        assert old_user.auth_version == old_auth_version + 1
+        assert old_membership.id == transferred_old_membership.id
         assert old_membership.role == "admin"
-        assert old_membership.is_active is True
+        assert old_membership.is_active is False
         assert new_membership.role == "owner"
         assert new_membership.is_active is True
+        assert new_membership.quota_suspended is False
+
+        with pytest.raises(HTTPException) as error:
+            get_current_user(token=old_token, db=db)
+        assert error.value.status_code == 401
+
+        new_token = create_access_token(new_user.id, new_user.auth_version)
+        actor = get_current_user(token=new_token, db=db)
+        assert SubscriptionService(db, organization.id).access(
+            actor.id, owner=True, read_only=True
+        ).id == new_membership.id
+
+        transfer_audit = db.scalars(select(AuditEvent).where(
+            AuditEvent.organization_id == organization.id,
+            AuditEvent.action == "ownership_transferred",
+        )).one()
+        assert transfer_audit.actor_id == old_user.id
+        assert transfer_audit.resource_id == new_membership.id
 
 
 def test_deactivation_holding_organization_lock_makes_transfer_fail(

@@ -2,13 +2,14 @@ from fastapi import HTTPException
 
 import hashlib
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 import pytest
 from sqlalchemy import select
 
 from app.models.organization import Organization
 from app.models.organization_member import OrganizationMember
 from app.models.organization_invitation import OrganizationInvitation
+from app.models.subscription import Plan, Subscription
 from app.models.user import User
 
 from app.repositories.organization_member_repository import (
@@ -17,6 +18,7 @@ from app.repositories.organization_member_repository import (
 from app.services.organization_invitation_service import (
     OrganizationInvitationService
 )
+from app.services.mail_dispatch_service import invitation_secret
 
 
 # ---------------------------------------------------------
@@ -801,6 +803,18 @@ def test_invitations_are_isolated_by_organization(db_session):
 #----------------------------------------
 #L'Owner peut renvoyer une invitation
 #----------------------------------------
+def configure_resend_session(db, organization, current_user):
+    rows = {
+        Organization: organization,
+        User: current_user,
+        Subscription: Subscription(plan_code="free", agent_selection_required=False),
+        Plan: Plan(agents=1),
+    }
+    db.get.side_effect = lambda model, *_args, **_kwargs: rows[model]
+    db.scalars.return_value = []
+    db.scalar.return_value = 0
+
+
 def test_resend_invitation_owner_success():
     db = MagicMock()
 
@@ -813,11 +827,13 @@ def test_resend_invitation_owner_success():
     membership = MagicMock()
     membership.is_active = True
     membership.role = "owner"
+    membership.quota_suspended = False
 
     invitation = MagicMock()
     invitation.id = 10
     invitation.organization_id = 1
     invitation.email = "invite@example.com"
+    invitation.role = "member"
     invitation.status = "pending"
     invitation.token_hash = "old-token-hash"
     invitation.last_sent_at = None
@@ -833,16 +849,20 @@ def test_resend_invitation_owner_success():
         ),
     ]
 
-    db.get.return_value = current_user
+    configure_resend_session(db, organization, current_user)
+    nonce = "resend-test-nonce"
 
     with patch(
         "app.services.organization_invitation_service."
         "OrganizationMemberRepository.get_by_user_and_organization",
         return_value=membership,
     ), patch(
-        "app.services.organization_invitation_service."
-        "secrets.token_urlsafe",
-        return_value="new-secure-token",
+        "app.services.mail_dispatch_service.secrets.token_urlsafe",
+        return_value=nonce,
+    ) as generate_nonce, patch(
+        "app.services.organization_invitation_service.queue_mail",
+    ) as queue_mail, patch(
+        "app.services.organization_invitation_service.notify_roles",
     ), patch(
         "app.services.organization_invitation_service."
         "OrganizationInvitationRepository.get_pending_by_email_and_organization",
@@ -858,18 +878,22 @@ def test_resend_invitation_owner_success():
         )
 
     assert result is invitation
-    assert token == "new-secure-token"
+    expected_token = invitation_secret(nonce)
+    assert token == expected_token
+    assert token != nonce
 
     expected_hash = hashlib.sha256(
-        b"new-secure-token"
+        expected_token.encode("utf-8")
     ).hexdigest()
 
     assert invitation.token_hash == expected_hash
     assert invitation.status == "pending"
     assert invitation.expires_at > datetime.now(timezone.utc)
 
+    generate_nonce.assert_called_once_with(32)
+    queue_mail.assert_called_once_with(db, "invitation", invitation.id, invitation.email, nonce=nonce)
     db.commit.assert_called_once()
-    db.refresh.assert_called_once_with(invitation)
+    assert db.refresh.call_args_list == [call(membership), call(invitation)]
     db.rollback.assert_not_called()
 
 #--------------------------------------------
@@ -925,6 +949,7 @@ def test_resend_expired_invitation_duplicate_pending():
     membership = MagicMock()
     membership.is_active = True
     membership.role = "owner"
+    membership.quota_suspended = False
 
     old_invitation = MagicMock()
     old_invitation.id = 10
@@ -945,7 +970,7 @@ def test_resend_expired_invitation_duplicate_pending():
         ),
     ]
 
-    db.get.return_value = current_user
+    configure_resend_session(db, organization, current_user)
 
     with patch(
         "app.services.organization_invitation_service."
@@ -955,7 +980,9 @@ def test_resend_expired_invitation_duplicate_pending():
         "app.services.organization_invitation_service."
         "OrganizationInvitationRepository.get_pending_by_email_and_organization",
         return_value=new_invitation,
-    ):
+    ), patch(
+        "app.services.organization_invitation_service.new_invitation_secret",
+    ) as mock_token:
         with pytest.raises(
             ValueError,
             match="Une autre invitation est déjà en attente",
@@ -967,6 +994,8 @@ def test_resend_expired_invitation_duplicate_pending():
                 invitation_id=10,
             )
 
+    assert old_invitation.status == "expired"
+    mock_token.assert_not_called()
     db.commit.assert_not_called()
     db.rollback.assert_called_once()
 
@@ -987,6 +1016,7 @@ def test_resend_invitation_invalid_status(invitation_status):
     membership = MagicMock()
     membership.is_active = True
     membership.role = "owner"
+    membership.quota_suspended = False
 
     invitation = MagicMock()
     invitation.id = 10
@@ -1002,7 +1032,7 @@ def test_resend_invitation_invalid_status(invitation_status):
         ),
     ]
 
-    db.get.return_value = current_user
+    configure_resend_session(db, organization, current_user)
 
     with patch(
         "app.services.organization_invitation_service."
@@ -1010,7 +1040,7 @@ def test_resend_invitation_invalid_status(invitation_status):
         return_value=membership,
     ), patch(
         "app.services.organization_invitation_service."
-        "secrets.token_urlsafe",
+        "new_invitation_secret",
     ) as mock_token:
 
         with pytest.raises(
@@ -1041,6 +1071,7 @@ def test_resend_invitation_cooldown():
     membership = MagicMock()
     membership.is_active = True
     membership.role = "owner"
+    membership.quota_suspended = False
 
     invitation = MagicMock()
     invitation.id = 10
@@ -1062,7 +1093,7 @@ def test_resend_invitation_cooldown():
         ),
     ]
 
-    db.get.return_value = current_user
+    configure_resend_session(db, organization, current_user)
 
     with patch(
         "app.services.organization_invitation_service."
@@ -1074,7 +1105,7 @@ def test_resend_invitation_cooldown():
         return_value=invitation,
     ), patch(
         "app.services.organization_invitation_service."
-        "secrets.token_urlsafe",
+        "new_invitation_secret",
     ) as mock_token:
 
         with pytest.raises(
