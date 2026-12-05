@@ -125,6 +125,10 @@ def lookup():
 
 def exchange(db: Session, token: str) -> tuple[str, int]:
     row = db.execute(lookup().where(PublicTracking.link_hash == digest(token))).first()
+    if row is not None:
+        org = db.get(Organization, row[2].id, with_for_update=True, populate_existing=True)
+        row = db.execute(lookup().where(PublicTracking.link_hash == digest(token))
+                         .execution_options(populate_existing=True)).first() if org.is_active else None
     now = now_utc()
     if row is None or utc(row[0].link_expires_at) <= now:
         raise problem("tracking_invalid", "Accès invalide ou expiré.", 401)
@@ -153,9 +157,14 @@ def current(db: Session, token: str):
 
 def recover(db: Session, email: str, reference: str) -> None:
     mail_token("recovery", "configuration-check")
-    row = db.execute(lookup().where(
-        PublicTracking.reference == reference.lower(), PublicTracking.verified_email == email.lower(),
-    ).with_for_update(of=PublicTracking)).first()
+    scope = lookup().where(PublicTracking.reference == reference.lower(), PublicTracking.verified_email == email.lower())
+    row = db.execute(scope).first()
+    if row is None:
+        return
+    org = db.get(Organization, row[2].id, with_for_update=True, populate_existing=True)
+    if not org.is_active:
+        return
+    row = db.execute(scope.with_for_update(of=PublicTracking).execution_options(populate_existing=True)).first()
     if row is None:
         return
     tracking = row[0]

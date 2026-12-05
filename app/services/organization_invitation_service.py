@@ -1,3 +1,4 @@
+from app.services.audit_service import record_audit
 from app.services.mail_dispatch_service import new_invitation_secret, queue_mail
 from app.services.notification_service import notify_roles
 from app.services.subscription_service import SubscriptionService
@@ -23,6 +24,14 @@ from app.repositories.organization_invitation_repository import (
 from app.repositories.organization_member_repository import (
     OrganizationMemberRepository,
 )
+
+
+def require_invitation_operation(db, organization_id, membership, *, read_only=False):
+    service = SubscriptionService(db, organization_id)
+    if read_only:
+        service.require_projected_operational(membership)
+    else:
+        service.require_operational(membership)
 
 
 class OrganizationInvitationService:
@@ -100,6 +109,8 @@ class OrganizationInvitationService:
                 raise PermissionError(
                     "Seul l'Owner peut envoyer des invitations."
                 )
+
+            require_invitation_operation(db, organization_id, current_membership)
 
             # 6. Vérifier si l'adresse appartient déjà
             # à un utilisateur inscrit
@@ -181,6 +192,8 @@ class OrganizationInvitationService:
                          ("owner",), data={"invitation_id": invitation.id, "role": invitation.role})
 
             # 11. Valider la transaction
+            record_audit(db, "invitation_created", invitation.id, actor_id=current_user_id,
+                         organization_id=organization_id, details={"role": invitation.role})
             db.commit()
             db.refresh(invitation)
 
@@ -432,6 +445,8 @@ class OrganizationInvitationService:
                     "Seul l'Owner peut révoquer une invitation."
                 )
 
+            require_invitation_operation(db, organization_id, membership)
+
             # 4. Rechercher et verrouiller l'invitation
             invitation = db.execute(
                 select(OrganizationInvitation)
@@ -464,6 +479,8 @@ class OrganizationInvitationService:
             # 7. Valider la transaction
             notify_roles(db, f"invitation:{invitation.id}:revoked", "invitation_revoked", organization_id,
                          ("owner",), data={"invitation_id": invitation.id})
+            record_audit(db, "invitation_revoked", invitation.id, actor_id=current_user_id,
+                         organization_id=organization_id)
             db.commit()
             db.refresh(invitation)
 
@@ -518,6 +535,8 @@ class OrganizationInvitationService:
             raise PermissionError(
                 "Seuls l'Owner et les Admins peuvent consulter les invitations."
             )
+
+        require_invitation_operation(db, organization_id, membership, read_only=True)
 
         # 4. Récupérer les invitations de l'organisation
         return OrganizationInvitationRepository.get_by_organization(
@@ -576,6 +595,8 @@ class OrganizationInvitationService:
                 raise PermissionError(
                     "Seul l'Owner peut renvoyer une invitation."
                 )
+
+            require_invitation_operation(db, organization_id, membership)
 
             # 4. Verrouiller l'invitation
             invitation = db.execute(
@@ -669,6 +690,8 @@ class OrganizationInvitationService:
                          organization_id, ("owner",), data={"invitation_id": invitation.id})
 
             # 11. Valider la transaction
+            record_audit(db, "invitation_resent", invitation.id, actor_id=current_user_id,
+                         organization_id=organization_id)
             db.commit()
             db.refresh(invitation)
 

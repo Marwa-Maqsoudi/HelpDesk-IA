@@ -68,7 +68,7 @@ def create_user(
     service = UserService(db)
 
     try:
-        return service.create_user(user_data)
+        return service.create_user(user_data, actor_id=actor.id)
 
     except ValueError as error:
         raise HTTPException(

@@ -14,12 +14,15 @@ services:
       retries: 5
 
   knowledge-worker:
+    init: true
     build:
       context: .
       dockerfile: Dockerfile.knowledge
-    env_file: .env
+    env_file: ${HELPDESK_ENV_FILE:-.env}
     environment:
       POSTGRES_HOST: db
+      POSTGRES_USER: ${POSTGRES_USER:?required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
       POSTGRES_DB: ${POSTGRES_DB:-helpdesk_ia}
       POSTGRES_PORT: 5432
       REDIS_URL: redis://redis:6379/0
@@ -33,9 +36,10 @@ services:
       redis:
         condition: service_healthy
     volumes:
-      - ./data/private-knowledge:/knowledge:ro
+      - ${HELPDESK_KNOWLEDGE_HOST_DIR:-./data/private-knowledge}:/knowledge:ro
       - ./data/models:/models:ro
-    command: ["rq", "worker", "--url", "redis://redis:6379/0", "knowledge", "ticket-ai"]
+    command: ["python", "-m", "app.services.monitoring_worker"]
+    stop_grace_period: 20s
 
 volumes:
   knowledge_redis:

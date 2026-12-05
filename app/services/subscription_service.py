@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.services.audit_service import record_audit
 from app.services.notification_service import notify_roles
 from app.models.knowledge import KnowledgeDocument
 from app.models.organization import Organization
@@ -49,7 +50,7 @@ class SubscriptionService:
             raise problem("organization_not_found", "Organisation introuvable.", 404)
         return org
 
-    def access(self, actor_id: int, *, owner: bool = False, detailed: bool = False):
+    def access(self, actor_id: int, *, owner: bool = False, detailed: bool = False, read_only=False):
         actor = self.db.get(User, actor_id, populate_existing=True)
         if actor is None or not actor.is_active or (owner and actor.is_platform_admin):
             raise problem("forbidden", "Accès refusé.", 403)
@@ -61,7 +62,9 @@ class SubscriptionService:
         if not privileged and self.db.scalar(statement) is None:
             raise problem("organization_not_found", "Organisation introuvable.", 404)
 
-        org = self.lock()
+        org = self.db.get(Organization, self.organization_id) if read_only else self.lock()
+        if org is None:
+            raise problem("organization_not_found", "Organisation introuvable.", 404)
         membership = self.db.scalar(statement)
         actor = self.db.get(User, actor_id, populate_existing=True)
         if actor is None or not actor.is_active:
@@ -77,10 +80,16 @@ class SubscriptionService:
     def record(self, event: str, old: str | None, new: str, now: datetime,
                actor_id: int | None = None, payment_id: int | None = None,
                period_end: datetime | None = None) -> None:
-        self.db.add(SubscriptionHistory(
+        history = SubscriptionHistory(
             organization_id=self.organization_id, event=event, old_plan=old, new_plan=new,
             actor_id=actor_id, payment_id=payment_id, occurred_at=now, period_end=period_end,
-        ))
+        )
+        self.db.add(history)
+        if event in {"activated", "renewed", "expired", "canceled", "resumed"}:
+            self.db.flush()
+            record_audit(self.db, f"subscription_{event}", self.organization_id, actor_id=actor_id,
+                         organization_id=self.organization_id, source=("subscription_history", history.id),
+                         details={"plan": new})
 
     def initialize(self, now: datetime) -> Subscription:
         subscription = Subscription(
@@ -93,7 +102,7 @@ class SubscriptionService:
         self.db.flush()
         return subscription
 
-    def effective(self) -> tuple[Subscription, Plan, datetime]:
+    def effective(self, *, preserve_suspensions=False, redistribute_tickets=True) -> tuple[Subscription, Plan, datetime]:
         org = self.lock()
         now = self.clock or now_utc()
         subscription = self.db.get(Subscription, org.id, populate_existing=True)
@@ -106,7 +115,8 @@ class SubscriptionService:
             subscription.ends_at = None
             subscription.cancel_at_end = False
             free = self.db.get(Plan, "free")
-            self.reconcile(subscription, free)
+            self.reconcile(subscription, free, preserve_suspensions=preserve_suspensions,
+                           redistribute_tickets=redistribute_tickets)
             self.record("expired", "pro", "free", now, period_end=end)
             self.record("returned_to_free", "pro", "free", now, period_end=end)
             usage = self.usage(free, now)
@@ -124,6 +134,44 @@ class SubscriptionService:
         plan = self.db.get(Plan, subscription.plan_code)
         return subscription, plan, now
 
+    def project(self):
+        """Compute plan state without initializing, expiring, flushing or notifying."""
+        row = self.db.get(Subscription, self.organization_id)
+        now = self.clock or now_utc()
+        if row is not None and (row.plan_code != "pro" or utc(row.ends_at) > now):
+            return row, self.db.get(Plan, row.plan_code), now
+        org = self.db.get(Organization, self.organization_id)
+        if org is None:
+            raise problem("organization_not_found", "Organisation introuvable.", 404)
+        plan = self.db.get(Plan, "free")
+        flags = {}
+        for key, query, maximum in (
+            ("admin", self.members("admin"), plan.admins),
+            ("agent", self.members("member"), plan.agents),
+            ("document", self.documents(), plan.documents),
+        ):
+            count = self.db.scalar(query.with_only_columns(func.count(), maintain_column_froms=True))
+            flags[f"{key}_selection_required"] = count > maximum
+        projection = Subscription(organization_id=org.id, plan_code="free",
+                                  starts_at=utc(row.ends_at) if row else utc(org.created_at),
+                                  ends_at=None, cancel_at_end=False, **flags)
+        return projection, plan, now
+
+    @staticmethod
+    def projected_suspended(member, projection):
+        return member.quota_suspended or (
+            (member.role == "admin" and projection.admin_selection_required)
+            or (member.role == "member" and projection.agent_selection_required)
+        )
+
+    def require_projected_operational(self, member, projection=None):
+        org = self.db.get(Organization, self.organization_id)
+        if org is None or not org.is_active:
+            raise problem("organization_inactive", "Organisation inactive.", 403)
+        projection = projection if projection is not None else self.project()[0]
+        if not member.is_active or self.projected_suspended(member, projection):
+            raise problem("membership_suspended", "Adhésion suspendue ou inactive.", 403)
+
     def members(self, role: str):
         return select(OrganizationMember).join(User, User.id == OrganizationMember.user_id).where(
             OrganizationMember.organization_id == self.organization_id,
@@ -136,21 +184,24 @@ class SubscriptionService:
             KnowledgeDocument.organization_id == self.organization_id, KnowledgeDocument.is_active.is_(True),
         ).execution_options(populate_existing=True)
 
-    def reconcile(self, subscription: Subscription, plan: Plan) -> None:
+    def reconcile(self, subscription: Subscription, plan: Plan, *, preserve_suspensions=False,
+                  redistribute_tickets=True) -> None:
         for role, limit in (("admin", plan.admins), ("member", plan.agents)):
             members = list(self.db.scalars(self.members(role)))
             suspended = len(members) > limit
             flag = "admin_selection_required" if role == "admin" else "agent_selection_required"
             setattr(subscription, flag, suspended)
             for member in members:
-                member.quota_suspended = suspended
+                member.quota_suspended = suspended or (preserve_suspensions and member.quota_suspended)
         documents = list(self.db.scalars(self.documents()))
         subscription.document_selection_required = len(documents) > plan.documents
         for document in documents:
-            self.suspend_document(document, subscription.document_selection_required)
+            self.suspend_document(document, subscription.document_selection_required
+                                  or (preserve_suspensions and document.quota_suspended))
         self.db.flush()
-        from app.services.ticket_workflow_service import redistribute
-        redistribute(self.db, self.organization_id)
+        if redistribute_tickets:
+            from app.services.ticket_workflow_service import redistribute
+            redistribute(self.db, self.organization_id)
 
     @staticmethod
     def suspend_document(document: KnowledgeDocument, suspended: bool) -> None:
@@ -187,6 +238,8 @@ class SubscriptionService:
                 "member": "agent_selection_required"}[category]
         setattr(subscription, flag, False)
         self.db.flush()
+        record_audit(self.db, "subscription_compliance_changed", self.organization_id, actor_id=actor_id,
+                     organization_id=self.organization_id, details={"category": category})
         from app.services.ticket_workflow_service import redistribute
         redistribute(self.db, self.organization_id)
 
@@ -264,28 +317,30 @@ class SubscriptionService:
         used = self.db.scalar(statement.with_only_columns(func.count(), maintain_column_froms=True))
         self.notify_quota(key, used, getattr(plan, key), plan.code, at)
 
-    def usage(self, plan: Plan, now: datetime) -> dict:
+    def usage(self, plan: Plan, now: datetime, *, projection=None) -> dict:
         usage = self.ticket_usage(now)
         tickets = usage.tickets if usage else 0
         result = {"tickets": {"limit": plan.tickets, "used": tickets,
                               "remaining": max(0, plan.tickets - tickets),
                               "over_limit": tickets > plan.tickets,
                               "reset_at": next_month(now.replace(day=1, hour=0, minute=0, second=0, microsecond=0))}}
-        subscription = self.db.get(Subscription, self.organization_id)
+        subscription = projection if projection is not None else self.db.get(Subscription, self.organization_id)
         required = []
-        for name, statement, limit in (
-            ("admins", self.members("admin"), plan.admins),
-            ("agents", self.members("member"), plan.agents),
-            ("documents", self.documents(), plan.documents),
+        for name, statement, limit, column in (
+            ("admins", self.members("admin"), plan.admins, OrganizationMember.quota_suspended),
+            ("agents", self.members("member"), plan.agents, OrganizationMember.quota_suspended),
+            ("documents", self.documents(), plan.documents, KnowledgeDocument.quota_suspended),
         ):
-            resources = list(self.db.scalars(statement))
-            suspended = sum(r.quota_suspended for r in resources)
+            total, suspended = self.db.execute(statement.with_only_columns(
+                func.count(), func.count().filter(column.is_(True)), maintain_column_froms=True,
+            )).one()
             flag = {"admins": "admin_selection_required", "agents": "agent_selection_required",
                     "documents": "document_selection_required"}[name]
             if getattr(subscription, flag):
                 required.append(name)
-            result[name] = {"limit": limit, "operational": len(resources) - suspended,
-                            "suspended": suspended, "over_limit": len(resources) > limit}
+                suspended = total
+            result[name] = {"limit": limit, "operational": total - suspended,
+                            "suspended": suspended, "over_limit": total > limit}
         result["required_actions"] = required
         return result
 
@@ -334,6 +389,8 @@ class SubscriptionService:
         )
         self.db.add(payment)
         self.db.flush()
+        record_audit(self.db, f"payment_{status}", payment.id, actor_id=actor_id,
+                     organization_id=self.organization_id, source=("simulated_payment", payment.id))
         notify_roles(self.db, f"payment:{payment.id}", f"payment_{status}", self.organization_id,
                      ("owner",), data={"payment_id": payment.id, "simulated": True, "reference": payment.reference})
         if status == "failed":

@@ -14,7 +14,7 @@ from app.models.ticket_answer import AnswerReview, TicketAnswer
 from app.models.ticket_workflow import TicketEvent, TicketPublication
 from app.models.user import User
 from app.schemas.statistics import OrganizationStatistics, PersonalStatistics, PlatformStatistics
-from app.services.subscription_service import SubscriptionService, next_month, now_utc, problem, utc
+from app.services.subscription_service import SubscriptionService, now_utc, problem, utc
 
 
 STATUSES = ("pending", "in_progress", "resolved", "closed")
@@ -73,34 +73,13 @@ class StatisticsService:
 
     def tenant_access(self, organization_id, actor_id, roles):
         service = SubscriptionService(self.db, organization_id)
-        member = service.access(actor_id, owner=roles == {"owner"})
+        member = service.access(actor_id, owner=roles == {"owner"}, read_only=True)
         # Platform privileges alone confer no tenant statistics access.
         if member is None or member.role not in roles:
             raise problem("statistics_forbidden", "Accès aux statistiques refusé.", 403)
-        service.require_operational(member)
-        subscription, plan, now = service.effective()
+        subscription, plan, now = service.project()
+        service.require_projected_operational(member, subscription)
         return service, subscription, plan, now
-
-    def usage(self, service, subscription, plan, now):
-        usage = service.ticket_usage(now)
-        used = usage.tickets if usage else 0
-        result = {"tickets": {"limit": plan.tickets, "used": used, "remaining": max(0, plan.tickets - used),
-                              "over_limit": used > plan.tickets, "reset_at": next_month(now.replace(day=1, hour=0, minute=0, second=0, microsecond=0))},
-                  "required_actions": []}
-        for key, query, column, flag in (
-            ("admins", service.members("admin"), OrganizationMember.quota_suspended, "admin_selection_required"),
-            ("agents", service.members("member"), OrganizationMember.quota_suspended, "agent_selection_required"),
-            ("documents", service.documents(), KnowledgeDocument.quota_suspended, "document_selection_required"),
-        ):
-            total, suspended = self.db.execute(query.with_only_columns(
-                func.count(), func.count().filter(column.is_(True)), maintain_column_froms=True
-            )).one()
-            limit = getattr(plan, key)
-            result[key] = {"limit": limit, "operational": total - suspended, "suspended": suspended,
-                           "over_limit": total > limit}
-            if getattr(subscription, flag):
-                result["required_actions"].append(key)
-        return result
 
     def organization(self, organization_id, actor_id, limit=10, *, export=False):
         service, subscription, plan, now = self.tenant_access(organization_id, actor_id, {"admin", "owner"})
@@ -114,19 +93,26 @@ class StatisticsService:
         recent_tickets = [dict(row._mapping, created_at=utc(row.created_at)) for row in recent]
         members = self.db.scalar(select(func.count()).select_from(OrganizationMember).join(User).where(
             OrganizationMember.organization_id == organization_id, OrganizationMember.is_active.is_(True),
-            OrganizationMember.quota_suspended.is_(False), User.is_active.is_(True)))
+            OrganizationMember.quota_suspended.is_(False), User.is_active.is_(True),
+            OrganizationMember.role.notin_(
+                [role for role, flag in (("admin", subscription.admin_selection_required),
+                                         ("member", subscription.agent_selection_required)) if flag]
+            )))
         document_scope = (KnowledgeDocument.organization_id == organization_id, KnowledgeDocument.is_active.is_(True))
         documents, suspended = self.db.execute(select(
             func.count(), func.count().filter(KnowledgeDocument.quota_suspended.is_(True))
         ).select_from(KnowledgeDocument).where(*document_scope)).one()
+        if subscription.document_selection_required:
+            suspended = documents
         return OrganizationStatistics(
             organization_id=organization_id, window=self.window, plan=plan.code, tickets=self.ticket_counts(scope),
             operational_tickets=self.ticket_counts(active, historical=False),
             recent_tickets=recent_tickets, operational_members=members,
             documents={"total": documents, "suspended": suspended, "operational_by_status": self.breakdown(
                 select(KnowledgeDocument.id), KnowledgeDocument.status, *document_scope,
-                KnowledgeDocument.quota_suspended.is_(False), keys=("pending", "processing", "ready", "failed"))},
-            usage=self.usage(service, subscription, plan, now),
+                KnowledgeDocument.quota_suspended.is_(False), not subscription.document_selection_required,
+                keys=("pending", "processing", "ready", "failed"))},
+            usage=service.usage(plan, now, projection=subscription),
             advanced=self.advanced(scope) if plan.code == "pro" else None,
         )
 
@@ -286,8 +272,8 @@ class StatisticsService:
 
 def receipt_data(db, organization_id, actor_id, payment_id):
     service = SubscriptionService(db, organization_id)
-    member = service.access(actor_id, owner=True)
-    service.require_operational(member)
+    member = service.access(actor_id, owner=True, read_only=True)
+    service.require_projected_operational(member)
     payment = db.scalar(select(SimulatedPayment).where(
         SimulatedPayment.id == payment_id, SimulatedPayment.organization_id == organization_id,
         SimulatedPayment.status == "success", SimulatedPayment.mode == "academic"))

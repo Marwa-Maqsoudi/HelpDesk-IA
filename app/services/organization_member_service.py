@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from app.services.audit_service import record_audit
 from app.services.notification_service import notify_roles
 from app.services.subscription_service import SubscriptionService
 from sqlalchemy.orm import Session
@@ -154,6 +155,8 @@ class OrganizationMemberService:
             notify_roles(db, f"membership:{membership.id}:{uuid4().hex}", "membership_added", organization_id,
                          ("owner",), data={"membership_id": membership.id})
             SubscriptionService(db, organization_id).alert_resource_quota(role)
+            record_audit(db, "membership_added", membership.id, actor_id=current_user_id,
+                         organization_id=organization_id, details={"role": role})
             db.commit()
             db.refresh(membership)
 
@@ -310,6 +313,8 @@ class OrganizationMemberService:
             redistribute(db, organization_id)
             notify_roles(db, f"membership:{target.id}:{uuid4().hex}", "membership_deactivated", organization_id,
                          ("owner",), data={"membership_id": target.id})
+            record_audit(db, "membership_deactivated", target.id, actor_id=current_user_id,
+                         organization_id=organization_id)
             db.commit()
             db.refresh(target)
 
@@ -422,6 +427,8 @@ class OrganizationMemberService:
             notify_roles(db, f"membership:{new_owner.id}:{uuid4().hex}", "ownership_transferred", organization_id,
                          ("owner",), data={"membership_id": new_owner.id})
             subscriptions.alert_resource_quota("admin")
+            record_audit(db, "ownership_transferred", new_owner.id, actor_id=current_user_id,
+                         organization_id=organization_id)
             db.commit()
 
             db.refresh(old_owner)
@@ -509,6 +516,9 @@ class OrganizationMemberService:
                 notify_roles(db, f"membership:{target.id}:{uuid4().hex}", "membership_role_changed", organization_id,
                              ("owner",), data={"membership_id": target.id})
                 SubscriptionService(db, organization_id).alert_resource_quota(new_role)
+            if role_changed:
+                record_audit(db, "membership_role_changed", target.id, actor_id=current_user_id,
+                             organization_id=organization_id, details={"role": new_role})
             db.commit()
             db.refresh(target)
 

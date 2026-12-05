@@ -1,11 +1,14 @@
 services:
   subscription-maintenance:
+    init: true
     build:
       context: .
       dockerfile: Dockerfile.subscriptions
-    env_file: .env
+    env_file: ${HELPDESK_ENV_FILE:-.env}
     environment:
       POSTGRES_HOST: db
+      POSTGRES_USER: ${POSTGRES_USER:?required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-helpdesk_ia}
       REDIS_URL: ${SUBSCRIPTION_REDIS_URL:-redis://redis:6379/0}

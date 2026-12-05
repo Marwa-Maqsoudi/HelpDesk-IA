@@ -182,7 +182,7 @@ Voir [l’audit](audit-backend.md) et [la feuille de route](implementation-roadm
 
 ## Mise à jour après A2
 
-Le tableau A1 demeure le relevé du commit d’audit. A2 livre les neuf opérations publiques et d’upload listées dans le [contrat A2](mission-a2-public-portal.md#api-livrée). Le dépôt historique `POST /tickets/` exige désormais JWT et adhésion opérationnelle, retourne 202 et requiert la même confirmation que le portail. `GET /tickets/` accepte `unassigned=true` pour Owner/Admin. `PATCH /organizations/{organization_id}` expose `public_description` et le logo est modifié via multipart dédié. Le changement de mot de passe rend le JWT antérieur invalide. Les contrats effectivement livrés en A3 sont détaillés ci-dessous. Les contrats livrés en A4 figurent en fin de document. Les contrats A5 livrés figurent à la suite d’A4. A6 reste un contrat cible.
+Le tableau A1 demeure le relevé du commit d’audit. A2 livre les neuf opérations publiques et d’upload listées dans le [contrat A2](mission-a2-public-portal.md#api-livrée). Le dépôt historique `POST /tickets/` exige désormais JWT et adhésion opérationnelle, retourne 202 et requiert la même confirmation que le portail. `GET /tickets/` accepte `unassigned=true` pour Owner/Admin. `PATCH /organizations/{organization_id}` expose `public_description` et le logo est modifié via multipart dédié. Le changement de mot de passe rend le JWT antérieur invalide. Les contrats effectivement livrés en A3 sont détaillés ci-dessous. Les contrats livrés en A4 figurent en fin de document. Les contrats A5 livrés figurent à la suite d’A4. Les contrats livrés en A6 figurent à la suite d’A5.
 
 ## Contrats livrés en A3
 
@@ -269,3 +269,19 @@ La création et le renvoi d’invitation conservent HTTP 201/200 lorsque la dema
 ### Compatibilité des liens d’invitation
 
 Les invitations antérieures à A5 restent vérifiées avec leur empreinte SHA-256 et leur expiration enregistrées. Le lien frontend reste `/accept-invitation?token=…`. Le frontend doit lire le paramètre en mémoire puis le retirer immédiatement avec `history.replaceState`, avant l’analytique ou le chargement de ressources tierces. Configurer `Referrer-Policy: no-referrer` sur cette page et exclure la query string de ses journaux d’accès. Les opérations d’acceptation, d’inscription ou de réactivation transmettent toujours le jeton dans le corps POST, sans l’enregistrer dans le stockage navigateur ou les logs. Les parcours de suivi client conservent leur fragment A2/A3.
+
+
+## Contrats livrés en A6
+
+Les quatre routes exigent un JWT et un Superadmin actif. Sans authentification valide, réponse 401. Sans privilège, réponse 403. Un filtre ou corps invalide renvoie 422.
+
+| Méthode et chemin | Entrées | Réponse |
+|---|---|---|
+| `GET /admin/monitoring` | Aucune cible de sonde fournie par le client | 200 `{generated_at,stale,components}`. Chaque composant expose `key,state,checked_at,code,latency_ms,counts`. Valeurs `available,degraded,unavailable,unknown`. Instantané périmé en `unknown`. 503 générique si l’authentification ne peut pas être vérifiée ou si aucun instantané n’est disponible. `Cache-Control: private, no-store`. |
+| `GET /admin/audit-events` | `organization_id?, actor_id?, action?, resource_type?, resource_id?, start?, end?, cursor?, limit=30`. Dates avec fuseau, fenêtre `[start,end)` de 366 jours maximum, 30 jours par défaut. Limite 1–100. | 200 `{items,next_cursor}` par `occurred_at,id` décroissants. Identifiants, acteur, action, résultat, provenance et métadonnées autorisées. Conserver les mêmes filtres et dates pour parcourir un même flux. |
+| `GET /admin/memberships` | `organization_id?, user_id?, role?, membership_active?, quota_suspended?, cursor?, limit=30`. Limite 1–100. | 200 `{items,next_cursor}` par ID décroissant. Identifiants, rôle, date d’adhésion et états séparés du compte, de l’organisation et de l’adhésion. Aucun email ou contenu de tenant. |
+| `POST /admin/organizations/{organization_id}/activate` | Corps `{reason_code}` parmi `administrative_review`, `compliance_resolved`, `operations_restored`. | 200 `{organization_id,is_active,activated_at,audit_event_id}`. 404 organisation inconnue. 409 `organization_already_active` ou `owner_recovery_required`. |
+
+La consultation administrative d’abonnement projette le plan effectif sans matérialiser l’expiration. Les mutations d’abonnement et la maintenance conservent la transition et ses notifications. Le contrat public `GET /health` reste statique. La désactivation existante conserve sa réponse et ajoute une trace d’audit interne par opération réussie. Après réactivation, les anciens accès publics et invitations en attente sont invalidés. Le client existant peut demander un nouveau lien via la récupération A2.
+
+Voir [le rapport A6](mission-a6-monitoring-audit-security.md) pour les seuils, les métriques, les limites et le déploiement.

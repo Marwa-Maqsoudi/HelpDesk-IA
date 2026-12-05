@@ -21,6 +21,9 @@ from app.core.security import (
 )
 
 
+from app.services.audit_service import record_audit
+from app.services.notification_service import notify_platform
+
 class UserService:
 
     DEACTIVATION_DISCOVERY_MAX_ATTEMPTS = 5
@@ -70,7 +73,7 @@ class UserService:
             return False
 
     # Create User
-    def create_user(self, user_data: UserCreate) -> User:
+    def create_user(self, user_data: UserCreate, *, actor_id=None) -> User:
         try:
             existing_user = self.user_repository.get_by_email(
                 str(user_data.email)
@@ -87,6 +90,9 @@ class UserService:
 
             user = self.user_repository.create(data)
 
+            if actor_id is not None:
+                self.db.flush()
+                record_audit(self.db, "account_created", user.id, actor_id=actor_id)
             self.db.commit()
             self.db.refresh(user)
 
@@ -141,6 +147,8 @@ class UserService:
 
             updated_user = self.user_repository.update(user, data)
 
+            if data and actor.id != user_id and actor.is_platform_admin:
+                record_audit(self.db, "account_profile_updated", user_id, actor_id=actor.id)
             self.db.commit()
             self.db.refresh(updated_user)
 
@@ -239,6 +247,7 @@ class UserService:
                 if not user.is_active:
                     if actor.is_platform_admin and actor.id != user.id and user.invitation_reactivation_allowed:
                         user.invitation_reactivation_allowed = False
+                        record_audit(self.db, "account_invitation_reactivation_blocked", user.id, actor_id=actor.id)
                         self.db.commit()
                         self.db.refresh(user)
                         return user
@@ -301,7 +310,13 @@ class UserService:
                 if owner_organization_ids:
                     for organization in organizations:
                         if organization.id in owner_organization_ids:
-                            organization.is_active = False
+                            if organization.is_active:
+                                organization.is_active = False
+                                audit = record_audit(self.db, "organization_deactivated", organization.id,
+                                                     actor_id=actor.id, organization_id=organization.id)
+                                self.db.flush()
+                                notify_platform(self.db, f"audit:{audit.id}", "organization_deactivated",
+                                                data={"organization_id": organization.id})
 
                     memberships = self.db.execute(
                         select(OrganizationMember)
@@ -341,6 +356,8 @@ class UserService:
                 for organization_id in sorted(locked_organization_ids):
                     redistribute(self.db, organization_id)
 
+                record_audit(self.db, "account_deactivated", user.id, actor_id=actor.id,
+                             details={"mode": "voluntary" if actor.id == user.id else "administrative"})
                 self.db.commit()
                 self.db.refresh(deactivated_user)
                 return deactivated_user
@@ -377,6 +394,9 @@ class UserService:
             ))
             for membership in memberships:
                 SubscriptionService(self.db, membership.organization_id).lock()
+            self.db.refresh(user, with_for_update=True)
+            if user.is_active:
+                raise ValueError("User account is already active")
             for membership in memberships:
                 if membership.role == "owner":
                     continue
@@ -390,6 +410,7 @@ class UserService:
             user.invitation_reactivation_allowed = False
             activated_user = self.user_repository.activate(user)
 
+            record_audit(self.db, "account_activated", user.id, actor_id=actor.id)
             self.db.commit()
             self.db.refresh(activated_user)
 

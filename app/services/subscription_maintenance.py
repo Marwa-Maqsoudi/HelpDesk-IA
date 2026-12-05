@@ -5,7 +5,10 @@ from app.services.public_portal_mail import poll_portal_mail, poll_ticket_notice
 from datetime import timedelta
 import logging
 import os
-from threading import Thread
+import signal
+import subprocess
+import sys
+from threading import Event, Thread
 from time import sleep
 
 from sqlalchemy import select
@@ -19,6 +22,8 @@ from app.models.user import User
 from app.services.email_service import EmailService
 from app.services.email_templates import MailBody
 from app.services.mail_dispatch_service import poll_mail_dispatches
+from app.services.monitoring_probe import budget
+from app.services.monitoring_state import heartbeat, interval as monitor_interval
 from app.services.notification_service import notify_roles
 from app.services.subscription_service import SubscriptionService, now_utc, utc
 
@@ -103,11 +108,42 @@ def poll_subscription_mail(sessions) -> None:
 MAIL_POLLERS = (poll_subscription_mail, poll_portal_mail, poll_ticket_notices, poll_mail_dispatches)
 
 
+def monitor_loop(stop: Event):
+    while not stop.is_set():
+        try:
+            # Wake promptly on shutdown and always reap the direct child.
+            command = [sys.executable, "-m", "app.services.monitoring_probe"]
+            timeout = budget()
+            with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as child:
+                try:
+                    for _ in range(timeout * 4):
+                        if child.poll() is not None or stop.wait(0.25):
+                            break
+                    if not stop.is_set():
+                        status = child.poll()
+                        if status is None:
+                            raise subprocess.TimeoutExpired(command, timeout)
+                        if status:
+                            raise subprocess.CalledProcessError(status, command)
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+        except (OSError, subprocess.SubprocessError) as error:
+            logger.warning("Collecte du monitoring indisponible (%s).", type(error).__name__)
+        stop.wait(monitor_interval())
+
+
 def poll_safely(task, sessions):
+    ok = False
     try:
         task(sessions)
+        ok = True
     except Exception as error:
         logger.warning("Échec de la maintenance %s (%s).", task.__name__, type(error).__name__)
+    try:
+        heartbeat(sessions, task.__name__, ok=ok)
+    except Exception:
+        logger.warning("Signal de maintenance indisponible.")
 
 
 def poll_mail_loop(task, sessions, interval):
@@ -119,9 +155,17 @@ def poll_mail_loop(task, sessions, interval):
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     interval = max(10, int(os.environ.get("SUBSCRIPTION_POLL_SECONDS", "60")))
+    stop = Event()
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    Thread(target=monitor_loop, args=(stop,), name="monitoring").start()
     for task in MAIL_POLLERS:
         Thread(target=poll_mail_loop, args=(task, SessionLocal, interval), name=task.__name__, daemon=True).start()
-    while True:
-        for task in (expire_subscriptions, poll_ticket_processing):
-            poll_safely(task, SessionLocal)
-        sleep(interval)
+    try:
+        while not stop.is_set():
+            for task in (expire_subscriptions, poll_ticket_processing):
+                if stop.is_set():
+                    break
+                poll_safely(task, SessionLocal)
+            stop.wait(interval)
+    finally:
+        stop.set()

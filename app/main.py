@@ -1,3 +1,4 @@
+from app.controllers.admin_controller import router as admin_router
 from app.controllers.organization_logo_controller import router as organization_logo_router
 from app.core.portal_security import PortalRequestBounds
 from app.controllers.public_portal_controller import router as public_portal_router
@@ -5,7 +6,7 @@ from app.controllers.public_portal_controller import router as public_portal_rou
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError, TimeoutError as DatabaseTimeout
 
 from app.controllers.notification_controller import router as notification_router
 from app.controllers.statistics_controller import router as statistics_router
@@ -40,6 +41,16 @@ async def validation_error(request: Request, error: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": details})
 
 
+@app.exception_handler(DBAPIError)
+@app.exception_handler(DatabaseTimeout)
+async def database_unavailable(request: Request, error):
+    if request.url.path != "/admin/monitoring":
+        raise error
+    return JSONResponse(status_code=503, content={"detail": {
+        "code": "monitoring_unavailable", "message": "Monitoring indisponible.",
+    }}, headers={"Cache-Control": "private, no-store"})
+
+
 @app.exception_handler(IntegrityError)
 async def database_conflict(request: Request, error: IntegrityError):
     diagnostic = getattr(error.orig, "diag", None)
@@ -60,6 +71,7 @@ app.include_router(knowledge_router)
 app.include_router(subscription_router)
 app.include_router(statistics_router)
 app.include_router(notification_router)
+app.include_router(admin_router)
 
 # ROUTER :ORGANIZATIONS
 app.include_router(organizations_router)

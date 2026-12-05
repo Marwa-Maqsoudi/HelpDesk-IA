@@ -38,32 +38,28 @@ def plan_detail(code: str, db: Database):
 
 
 def snapshot(service: SubscriptionService, actor_id: int) -> SubscriptionResponse:
-    member = service.access(actor_id)
-    subscription, plan, _ = service.effective()
-    if member is not None:
-        service.db.refresh(member)
+    member = service.access(actor_id, read_only=True)
+    subscription, plan, _ = service.project()
     return SubscriptionResponse(
         organization_id=subscription.organization_id, plan=PlanResponse.model_validate(plan),
         starts_at=subscription.starts_at, ends_at=subscription.ends_at,
         cancel_at_end=subscription.cancel_at_end,
-        membership_suspended=bool(member and member.quota_suspended),
+        membership_suspended=bool(member and service.projected_suspended(member, subscription)),
     )
 
 
 @router.get(prefix, response_model=SubscriptionResponse)
 def subscription_detail(organization_id: int, db: Database, actor: Actor):
     result = snapshot(SubscriptionService(db, organization_id), actor.id)
-    db.commit()
     return result
 
 
 @router.get(prefix + "/usage", response_model=UsageResponse)
 def subscription_usage(organization_id: int, db: Database, actor: Actor):
     service = SubscriptionService(db, organization_id)
-    service.access(actor.id)
-    _, plan, now = service.effective()
-    result = service.usage(plan, now)
-    db.commit()
+    service.access(actor.id, read_only=True)
+    projected, plan, now = service.project()
+    result = service.usage(plan, now, projection=projected)
     return result
 
 
@@ -71,8 +67,7 @@ def subscription_usage(organization_id: int, db: Database, actor: Actor):
 def subscription_history(organization_id: int, db: Database, actor: Actor,
                          skip: Offset = 0, limit: Limit = 30, event: str | None = None):
     service = SubscriptionService(db, organization_id)
-    service.access(actor.id, detailed=True)
-    service.effective()
+    service.access(actor.id, detailed=True, read_only=True)
     query = select(SubscriptionHistory).where(SubscriptionHistory.organization_id == organization_id)
     if event is not None:
         query = query.where(SubscriptionHistory.event == event)
@@ -80,14 +75,13 @@ def subscription_history(organization_id: int, db: Database, actor: Actor,
         HistoryResponse.model_validate(row)
         for row in db.scalars(query.order_by(SubscriptionHistory.id.desc()).offset(skip).limit(limit))
     ]
-    db.commit()
     return results
 
 
 @router.get(prefix + "/payments", response_model=list[PaymentResponse])
 def subscription_payments(organization_id: int, db: Database, actor: Actor, skip: Offset = 0, limit: Limit = 30,
                           status: Literal["success", "failed"] | None = None):
-    SubscriptionService(db, organization_id).access(actor.id, detailed=True)
+    SubscriptionService(db, organization_id).access(actor.id, detailed=True, read_only=True)
     query = select(SimulatedPayment).where(SimulatedPayment.organization_id == organization_id)
     if status is not None:
         query = query.where(SimulatedPayment.status == status)
@@ -135,23 +129,20 @@ def resume(organization_id: int, db: Database, actor: Actor):
 @router.get(prefix + "/compliance", response_model=ComplianceResponse)
 def compliance(organization_id: int, db: Database, actor: Actor):
     service = SubscriptionService(db, organization_id)
-    member = service.access(actor.id)
-    _, plan, now = service.effective()
+    member = service.access(actor.id, read_only=True)
+    projected, plan, now = service.project()
     owner = member is not None and member.role == "owner" and not actor.is_platform_admin
-    if member is not None:
-        db.refresh(member)
     result = {
-        "usage": service.usage(plan, now),
-        "membership_suspended": bool(member and member.quota_suspended),
+        "usage": service.usage(plan, now, projection=projected),
+        "membership_suspended": bool(member and service.projected_suspended(member, projected)),
         "admins": [], "agents": [], "documents": [],
     }
     if owner:
         for name, role in (("admins", "admin"), ("agents", "member")):
-            result[name] = [dict(id=row.id, user_id=row.user_id, suspended=row.quota_suspended)
+            result[name] = [dict(id=row.id, user_id=row.user_id, suspended=service.projected_suspended(row, projected))
                             for row in db.scalars(service.members(role))]
-        result["documents"] = [dict(id=row.id, filename=row.filename, suspended=row.quota_suspended)
+        result["documents"] = [dict(id=row.id, filename=row.filename, suspended=row.quota_suspended or projected.document_selection_required)
                                for row in db.scalars(service.documents())]
-    db.commit()
     return result
 
 
@@ -189,7 +180,6 @@ def admin_list(db: Database, actor: Actor, skip: Offset = 0, limit: Limit = 30,
         query = query.where(effective_plan == plan)
     ids = list(db.scalars(query.order_by(Subscription.organization_id).offset(skip).limit(limit)))
     results = [snapshot(SubscriptionService(db, oid), actor.id) for oid in ids]
-    db.commit()
     return results
 
 

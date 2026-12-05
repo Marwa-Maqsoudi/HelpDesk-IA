@@ -1,5 +1,8 @@
 from sqlalchemy.orm import Session
 
+from app.models.organization import Organization
+from app.services.audit_service import record_audit
+
 from app.repositories import organization_repository
 from app.services.notification_service import notify_platform
 
@@ -24,7 +27,7 @@ class OrganizationService:
         return organization_repository.list_active(self.db, skip, limit)
 
 # Modifier une organisation existante
-    def update_organization(self, organization_id: int, values: dict):
+    def update_organization(self, organization_id: int, values: dict, actor_id=None):
 
         # Champs que l'on autorise à modifier.
         allowed_fields = {
@@ -65,6 +68,8 @@ class OrganizationService:
                 self.db, organization, values
             )
 
+            record_audit(self.db, "organization_updated", organization_id, actor_id=actor_id,
+                         organization_id=organization_id)
             # Valider la transaction.
             self.db.commit()
 
@@ -83,9 +88,11 @@ class OrganizationService:
 
 
     # Désactiver une organisation
-    def deactivate_organization(self, organization_id: int):
+    def deactivate_organization(self, organization_id: int, actor_id=None):
         # Vérifier que l'organisation existe
-        organization = self.get_organization(organization_id)
+        organization = self.db.get(Organization, organization_id, with_for_update=True, populate_existing=True)
+        if organization is None:
+            raise ValueError("Organisation introuvable.")
 
         # Vérifier qu'elle est déjà active
         if not organization.is_active:
@@ -98,7 +105,10 @@ class OrganizationService:
                 {"is_active": False},
             )
 
-            notify_platform(self.db, f"organization:{organization_id}:deactivated", "organization_deactivated",
+            audit = record_audit(self.db, "organization_deactivated", organization_id, actor_id=actor_id,
+                                 organization_id=organization_id)
+            self.db.flush()
+            notify_platform(self.db, f"audit:{audit.id}", "organization_deactivated",
                             data={"organization_id": organization_id})
             self.db.commit()
             self.db.refresh(organization)

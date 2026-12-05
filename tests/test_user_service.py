@@ -766,7 +766,8 @@ def test_activate_user():
 
     service.user_repository.activate.assert_called_once_with(user)
     db.commit.assert_called_once()
-    db.refresh.assert_called_once_with(user)
+    from unittest.mock import call
+    assert db.refresh.call_args_list == [call(user, with_for_update=True), call(user)]
 
 
 def test_activate_user_not_admin():

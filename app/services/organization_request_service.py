@@ -1,3 +1,4 @@
+from app.services.audit_service import record_audit
 from app.services.subscription_service import SubscriptionService
 import re
 import unicodedata
@@ -232,6 +233,8 @@ class OrganizationRequestService:
                             data={"request_id": request.id})
             notify_personal(self.db, request.requested_by, f"personal-request:{request.id}:approved",
                             "organization_request_approved", data={"request_id": request.id})
+            record_audit(self.db, "organization_request_approved", request.id, actor_id=platform_admin_id,
+                         organization_id=request.organization_id)
             self.db.commit()
         except IntegrityError as error:
             self.db.rollback()
@@ -280,6 +283,8 @@ class OrganizationRequestService:
                             data={"request_id": request.id})
             notify_personal(self.db, request.requested_by, f"personal-request:{request.id}:rejected",
                             "organization_request_rejected", data={"request_id": request.id})
+            record_audit(self.db, "organization_request_rejected", request.id, actor_id=platform_admin_id,
+                         organization_id=request.organization_id)
             self.db.commit()
         except Exception:
             self.db.rollback()

@@ -29,3 +29,5 @@ from . import public_portal
 from . import ticket_workflow
 
 from app.models.notification import MailDispatch, Notification
+
+from app.models.administration import AuditEvent, MonitoringHeartbeat, MonitoringIncident, MonitoringSnapshot

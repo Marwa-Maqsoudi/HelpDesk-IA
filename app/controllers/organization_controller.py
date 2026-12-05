@@ -31,14 +31,18 @@ def get_organization_service(db: Session = Depends(get_db)):
 
 # Vérifier si un utilisateur possède une adhésion active
 # dans une organisation donnée
-def get_active_membership(db: Session, user_id: int, organization_id: int):
+def get_active_membership(db: Session, user_id: int, organization_id: int, *, read_only=False):
     membership = db.query(OrganizationMember).filter(
         OrganizationMember.user_id == user_id,
         OrganizationMember.organization_id == organization_id,
         OrganizationMember.is_active.is_(True)
     ).first()
     if membership is not None:
-        SubscriptionService(db, organization_id).require_operational(membership)
+        service = SubscriptionService(db, organization_id)
+        if read_only:
+            service.require_projected_operational(membership)
+        else:
+            service.require_operational(membership)
     return membership
 
 
@@ -56,6 +60,7 @@ def list_organizations(
         return (
             db.query(Organization)
             .filter(Organization.is_active.is_(True))
+            .order_by(Organization.id)
             .offset(skip)
             .limit(limit)
             .all()
@@ -67,9 +72,9 @@ def list_organizations(
     ).order_by(OrganizationMember.organization_id).all()
     visible = []
     for membership in memberships:
-        SubscriptionService(db, membership.organization_id).effective()
-        db.refresh(membership)
-        if not membership.quota_suspended:
+        service = SubscriptionService(db, membership.organization_id)
+        projection, _, _ = service.project()
+        if not service.projected_suspended(membership, projection):
             visible.append(membership.organization)
     return visible[skip:skip + limit]
 
@@ -91,10 +96,10 @@ def get_organization(
 
         # Vérifier l'adhésion sauf pour le Platform Admin
         if not actor.is_platform_admin:
-            membership = get_active_membership(db, actor.id, organization_id)
+            membership = get_active_membership(db, actor.id, organization_id, read_only=True)
 
             if not membership:
-                raise HTTPException(status_code=403, detail="Accès refusé.")
+                raise HTTPException(status_code=404, detail="Organisation introuvable.")
 
         return organization
 
@@ -134,7 +139,7 @@ def update_organization(
 
     try:
         values = data.model_dump(exclude_unset=True, exclude={"logo_url"})
-        return service.update_organization(organization_id, values)
+        return service.update_organization(organization_id, values, actor_id=actor.id)
 
     except ValueError as error:
         if str(error) == "Organisation introuvable.":
@@ -163,7 +168,7 @@ def deactivate_organization(
             )
 
     try:
-        return service.deactivate_organization(organization_id)
+        return service.deactivate_organization(organization_id, actor_id=actor.id)
 
     except ValueError as error:
         if str(error) == "Organisation introuvable.":
