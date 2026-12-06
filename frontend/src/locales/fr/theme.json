@@ -1,0 +1,8 @@
+{
+  "preference": "Préférence de thème",
+  "light": "Clair",
+  "dark": "Sombre",
+  "system": "Système",
+  "switchLight": "Passer au thème clair",
+  "switchDark": "Passer au thème sombre"
+}

@@ -1,0 +1,119 @@
+{
+  "health": {
+    "title": "API connection",
+    "description": "Read-only check of the public FastAPI health endpoint.",
+    "loading": "Checking the connection…",
+    "connected": "Connected",
+    "unavailable": "Unavailable"
+  },
+  "title": "Design System",
+  "intro": "The visual foundations and reusable components of HelpDesk IA.",
+  "navigation": "Gallery navigation",
+  "brandNav": "Brand",
+  "foundationsNav": "Foundations",
+  "components": "Components",
+  "explore": "Explore components",
+  "viewFoundations": "View foundations",
+  "branding": "Brand identity",
+  "foundations": "Visual foundations",
+  "palette": "Brand palette",
+  "signature": "Blue, purple and red signature gradient",
+  "typography": "Typography",
+  "headingUsage": "Headings and primary navigation",
+  "bodyUsage": "Body text, forms and business data.",
+  "gallery": "Temporary interactive gallery. All examples use fictional data.",
+  "galleryLoading": "Loading components…",
+  "logos": {
+    "horizontalDark": "Horizontal · dark",
+    "horizontalLight": "Horizontal · light",
+    "verticalDark": "Vertical · dark",
+    "verticalLight": "Vertical · light",
+    "symbol": "Symbol",
+    "favicon": "Favicon · {{size}} × {{size}}",
+    "faviconAlt": "HelpDesk IA favicon"
+  },
+  "colors": {
+    "blue": "Primary blue",
+    "red": "Accent red",
+    "purple": "Neural purple",
+    "darkBackground": "Dark background",
+    "darkSurface": "Dark surface",
+    "lightBackground": "Light background",
+    "lightSurface": "Light surface",
+    "success": "Success",
+    "warning": "Warning"
+  },
+  "surfaces": {
+    "light": "Light surfaces",
+    "dark": "Dark surfaces"
+  },
+  "fictional": "Fictional data",
+  "stats": {
+    "received": "Tickets received",
+    "firstReply": "First response",
+    "average": "Average time",
+    "resolved": "Tickets resolved",
+    "period_one": "Over {{count}} day",
+    "period_other": "Over {{count}} days"
+  },
+  "forms": {
+    "title": "Actions and forms",
+    "description": "Variants, text entry and selection controls.",
+    "selected": "Selected example: {{label}}",
+    "subject": "Subject",
+    "subjectPlaceholder": "E.g. Account access",
+    "urgency": "Priority",
+    "details": "Description",
+    "detailsPlaceholder": "Describe the fictional issue…",
+    "copy": "Receive a copy",
+    "notifications": "Notifications"
+  },
+  "actions": {
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "outline": "Outline",
+    "ghost": "Ghost",
+    "destructive": "Delete",
+    "gradient": "Signature",
+    "view": "View",
+    "copyReference": "Copy reference"
+  },
+  "states": {
+    "title": "Interface states",
+    "description": "User feedback and transitions.",
+    "loading": "Loading",
+    "empty": "Empty",
+    "error": "Error",
+    "simulatedLoading": "Simulated loading",
+    "progress": "Fictional progress",
+    "noTickets": "No tickets",
+    "newTickets": "New tickets will appear here."
+  },
+  "dialog": {
+    "open": "Open dialog",
+    "title": "Dialog preview",
+    "description": "Fictional example. Escape closes this dialog and returns focus to the button.",
+    "done": "Done"
+  },
+  "menu": "Demo actions",
+  "help": "Help with examples",
+  "simulated": "Actions in this gallery are simulated.",
+  "motion": {
+    "hide": "Hide preview",
+    "show": "Show transition",
+    "shown": "Preview shown"
+  },
+  "table": {
+    "title": "Ticket list",
+    "description": "Statuses and priorities from the API contract.",
+    "caption": "Fictional examples",
+    "reference": "Reference",
+    "status": "Status",
+    "subjects": {
+      "workspace": "Workspace access",
+      "profile": "Profile update",
+      "sync": "Sync error",
+      "notifications": "Question about notifications"
+    }
+  }
+}

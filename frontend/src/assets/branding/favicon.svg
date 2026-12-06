@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="back" x2="1" y2=".7">
+      <stop stop-color="#320223"/><stop offset=".36" stop-color="#9f003b"/>
+      <stop offset=".73" stop-color="#ff003e"/><stop offset="1" stop-color="#ff7188"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1=".55" x2="1" y2="0">
+      <stop stop-color="#0060f4"/><stop offset=".29" stop-color="#00dfff"/>
+      <stop offset=".57" stop-color="#0759ff"/><stop offset=".78" stop-color="#9025e9"/>
+      <stop offset="1" stop-color="#ff3875"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1=".4" x2="1" y2=".72">
+      <stop stop-color="#007afc"/><stop offset=".35" stop-color="#062a83"/>
+      <stop offset=".67" stop-color="#090e42"/><stop offset=".86" stop-color="#3e103c"/>
+      <stop offset=".96" stop-color="#df104e"/><stop offset="1" stop-color="#ff758d"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1=".3" x2="1" y2=".75">
+      <stop stop-color="#00baff"/><stop offset=".35" stop-color="#167efa"/>
+      <stop offset=".66" stop-color="#8646e7"/><stop offset="1" stop-color="#ffc3cd"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="1" x2=".7" y2="0">
+      <stop stop-color="#00baff" stop-opacity="0"/><stop offset=".62" stop-color="#56edff" stop-opacity=".4"/>
+      <stop offset=".78" stop-color="#c3fbff"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="hot" cx=".9" cy=".05" r=".46">
+      <stop stop-color="#ff7dc8" stop-opacity=".9"/><stop offset=".45" stop-color="#ff1291" stop-opacity=".44"/>
+      <stop offset="1" stop-color="#a53bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="dot" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#edf1fc"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#4732ff" stop-opacity=".27"/><stop offset="1" stop-color="#7922ff" stop-opacity="0"/>
+    </radialGradient>
+    <path id="front" d="M16 120 27 68C32 36 50 25 77 25h67c10 0 17-5 18-13 4 6 4 11 3 19l-5 33c-4 27-21 42-47 42H51l-30 20c-4 2-6 0-5-6Z"/>
+    <g id="bubbles">
+      <ellipse cx="102" cy="68" rx="102" ry="65" fill="url(#halo)"/>
+      <path d="M106 34h70c17 0 26 12 24 27l-3 17c-4 28-24 47-48 47h-41c-25 0-37-15-33-36l5-27c3-17 12-28 26-28Z" fill="url(#back)" stroke="#ff587a" stroke-width=".8"/>
+      <path d="M4 69C11 32 34 3 68 3h79c15 0 21 9 18 23l-8 40c-4 19-15 32-33 32H23C9 98 1 88 4 69Z" fill="url(#rim)" stroke="url(#edge)" stroke-width="1"/>
+      <path d="M4 69C11 32 34 3 68 3h79c15 0 21 9 18 23l-8 40c-4 19-15 32-33 32H23C9 98 1 88 4 69Z" fill="url(#hot)"/>
+      <use href="#front" transform="translate(2 3)" fill="#210625" opacity=".3"/>
+      <use href="#front" fill="url(#face)" stroke="url(#edge)" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M25 74C30 39 49 24 77 24h68c10 0 16-4 18-11" fill="none" stroke="url(#shine)" stroke-width="2.6" stroke-linecap="round"/>
+      <g fill="url(#dot)">
+        <circle cx="63" cy="62" r="8.8"/><circle cx="93" cy="62" r="8.8"/><circle cx="123" cy="62" r="8.8"/>
+      </g>
+    </g>
+    <radialGradient id="dark-tile" cx=".15" cy=".06" r="1.15">
+      <stop stop-color="#092359"/><stop offset=".52" stop-color="#041330"/><stop offset="1" stop-color="#0e0a25"/>
+    </radialGradient>
+    <radialGradient id="tile-accent" cx="1" cy="1" r=".72">
+      <stop stop-color="#b01558" stop-opacity=".47"/><stop offset="1" stop-color="#710735" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="light-tile" x2=".85" y2="1">
+      <stop stop-color="#f9fbff"/><stop offset="1" stop-color="#e6ecfb"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="504" height="504" rx="118" fill="url(#light-tile)"/>
+  <use href="#bubbles" transform="translate(44 119) scale(2.08)"/>
+</svg>

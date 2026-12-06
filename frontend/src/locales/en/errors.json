@@ -1,0 +1,27 @@
+{
+  "api": {
+    "badRequest": "The request could not be processed.",
+    "unauthenticated": "Sign in to continue.",
+    "forbidden": "You do not have access to this resource.",
+    "notFound": "The requested resource could not be found.",
+    "conflict": "The data changed or the action conflicts with its current state.",
+    "rateLimited": "Too many requests. Try again later.",
+    "server": "The service is temporarily unavailable.",
+    "unexpected": "The response could not be used.",
+    "network": "The server could not be reached.",
+    "timeout": "The server took too long to respond.",
+    "cancelled": "The request was cancelled."
+  },
+  "route": {
+    "notFound": {
+      "title": "Page not found",
+      "description": "This address does not match a page in HelpDesk IA."
+    },
+    "navigation": {
+      "title": "Unable to open this page",
+      "description": "Return to the home page and try navigating again."
+    }
+  },
+  "loadingInterrupted": "Loading interrupted",
+  "galleryTickets": "Example of an error while retrieving tickets."
+}

@@ -1,0 +1,15 @@
+{
+  "navigation": {
+    "main": "Main navigation",
+    "home": "Home",
+    "designSystem": "Design System"
+  },
+  "home": {
+    "description": "Temporary HelpDesk IA home. Explore the Design System to preview the frontend components."
+  },
+  "language": "Interface language",
+  "skip": "Skip to content",
+  "close": "Close",
+  "loading": "Loading…",
+  "retry": "Try again"
+}

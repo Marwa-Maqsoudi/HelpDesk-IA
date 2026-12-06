@@ -1,0 +1,15 @@
+{
+  "navigation": {
+    "main": "Navigation principale",
+    "home": "Accueil",
+    "designSystem": "Design System"
+  },
+  "home": {
+    "description": "Accueil temporaire de HelpDesk IA. Explorez le Design System pour découvrir les composants du frontend."
+  },
+  "language": "Langue de l’interface",
+  "skip": "Aller au contenu",
+  "close": "Fermer",
+  "loading": "Chargement…",
+  "retry": "Réessayer"
+}

@@ -1,0 +1,15 @@
+{
+  "status": {
+    "pending": "Pending",
+    "in_progress": "In progress",
+    "resolved": "Resolved",
+    "closed": "Closed"
+  },
+  "urgency": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "critical": "Critical",
+    "unspecified": "Not specified"
+  }
+}

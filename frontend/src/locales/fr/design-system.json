@@ -1,0 +1,119 @@
+{
+  "health": {
+    "title": "Connexion à l’API",
+    "description": "Vérification en lecture seule du point de santé public de FastAPI.",
+    "loading": "Vérification de la connexion…",
+    "connected": "Connecté",
+    "unavailable": "Indisponible"
+  },
+  "title": "Design System",
+  "intro": "Les fondations visuelles et les composants réutilisables de HelpDesk IA.",
+  "navigation": "Navigation de la galerie",
+  "brandNav": "Marque",
+  "foundationsNav": "Fondations",
+  "components": "Composants",
+  "explore": "Explorer les composants",
+  "viewFoundations": "Voir les fondations",
+  "branding": "Identité visuelle",
+  "foundations": "Fondations graphiques",
+  "palette": "Palette officielle",
+  "signature": "Dégradé signature bleu, violet et rouge",
+  "typography": "Typographie",
+  "headingUsage": "Titres et navigation structurante",
+  "bodyUsage": "Texte courant, formulaires et données métier.",
+  "gallery": "Galerie temporaire interactive. Tous les exemples utilisent des données fictives.",
+  "galleryLoading": "Chargement des composants…",
+  "logos": {
+    "horizontalDark": "Horizontal · sombre",
+    "horizontalLight": "Horizontal · clair",
+    "verticalDark": "Vertical · sombre",
+    "verticalLight": "Vertical · clair",
+    "symbol": "Symbole",
+    "favicon": "Favicon · {{size}} × {{size}}",
+    "faviconAlt": "Favicon HelpDesk IA"
+  },
+  "colors": {
+    "blue": "Bleu primaire",
+    "red": "Rouge accent",
+    "purple": "Violet neural",
+    "darkBackground": "Fond sombre",
+    "darkSurface": "Surface sombre",
+    "lightBackground": "Fond clair",
+    "lightSurface": "Surface claire",
+    "success": "Succès",
+    "warning": "Avertissement"
+  },
+  "surfaces": {
+    "light": "Surfaces claires",
+    "dark": "Surfaces sombres"
+  },
+  "fictional": "Données fictives",
+  "stats": {
+    "received": "Tickets reçus",
+    "firstReply": "Première réponse",
+    "average": "Délai moyen",
+    "resolved": "Tickets résolus",
+    "period_one": "Sur {{count}} jour",
+    "period_other": "Sur {{count}} jours"
+  },
+  "forms": {
+    "title": "Actions et formulaires",
+    "description": "Variantes, saisie et contrôles de sélection.",
+    "selected": "Exemple sélectionné : {{label}}",
+    "subject": "Sujet",
+    "subjectPlaceholder": "Ex. Accès au compte",
+    "urgency": "Priorité",
+    "details": "Description",
+    "detailsPlaceholder": "Décrire le problème fictif…",
+    "copy": "Recevoir une copie",
+    "notifications": "Notifications"
+  },
+  "actions": {
+    "primary": "Principal",
+    "secondary": "Secondaire",
+    "outline": "Contour",
+    "ghost": "Discret",
+    "destructive": "Supprimer",
+    "gradient": "Signature",
+    "view": "Consulter",
+    "copyReference": "Copier la référence"
+  },
+  "states": {
+    "title": "États d’interface",
+    "description": "Retour utilisateur et transitions.",
+    "loading": "Chargement",
+    "empty": "Vide",
+    "error": "Erreur",
+    "simulatedLoading": "Chargement simulé",
+    "progress": "Progression fictive",
+    "noTickets": "Aucun ticket",
+    "newTickets": "Les nouveaux tickets s’afficheront ici."
+  },
+  "dialog": {
+    "open": "Ouvrir un dialogue",
+    "title": "Aperçu du dialogue",
+    "description": "Exemple fictif. Échap ferme ce dialogue et ramène le focus sur le bouton.",
+    "done": "Terminer"
+  },
+  "menu": "Actions de démonstration",
+  "help": "Aide sur les exemples",
+  "simulated": "Les opérations de cette galerie sont simulées.",
+  "motion": {
+    "hide": "Masquer l’aperçu",
+    "show": "Afficher la transition",
+    "shown": "Aperçu affiché"
+  },
+  "table": {
+    "title": "Liste des tickets",
+    "description": "Statuts et priorités du contrat API.",
+    "caption": "Exemples fictifs",
+    "reference": "Référence",
+    "status": "Statut",
+    "subjects": {
+      "workspace": "Accès à un espace de travail",
+      "profile": "Mise à jour du profil",
+      "sync": "Erreur de synchronisation",
+      "notifications": "Question sur les notifications"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "api": {
+    "badRequest": "La requête n’a pas pu être traitée.",
+    "unauthenticated": "Connectez-vous pour continuer.",
+    "forbidden": "Vous n’avez pas accès à cette ressource.",
+    "notFound": "La ressource demandée est introuvable.",
+    "conflict": "Les données ont changé ou leur état actuel empêche cette action.",
+    "rateLimited": "Trop de requêtes. Réessayez plus tard.",
+    "server": "Le service est temporairement indisponible.",
+    "unexpected": "La réponse n’a pas pu être utilisée.",
+    "network": "Impossible de joindre le serveur.",
+    "timeout": "Le serveur a mis trop de temps à répondre.",
+    "cancelled": "La requête a été annulée."
+  },
+  "route": {
+    "notFound": {
+      "title": "Page introuvable",
+      "description": "Cette adresse ne correspond à aucune page de HelpDesk IA."
+    },
+    "navigation": {
+      "title": "Impossible d’ouvrir cette page",
+      "description": "Revenez à l’accueil et réessayez."
+    }
+  },
+  "loadingInterrupted": "Chargement interrompu",
+  "galleryTickets": "Exemple d’erreur lors de la récupération des tickets."
+}
