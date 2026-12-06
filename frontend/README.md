@@ -166,3 +166,5 @@ La Landing Page lit le catalogue via `GET /api/plans`, transmis à FastAPI sous 
 B3 raccorde la connexion, les demandes d’organisation et les invitations. La session reste en mémoire et une actualisation nécessite une nouvelle connexion. Le [rapport B3](../docs/phase12/mission-b3-authentication.md) décrit les contrats, les routes et les précautions de déploiement du lien d’invitation.
 
 B4 ouvre le portail public sur `/support`. Le suivi d’un ticket repose sur le lien reçu par e-mail et reste indépendant de la session B3. Après actualisation, rouvrez le lien de suivi. La souscription reste réservée à sa mission. Le [rapport B4](../docs/phase12/mission-b4-customer-support-portal.md) décrit les routes, les données publiques et la recette isolée.
+
+B5 ouvre l’espace Agent sur `/agent` après connexion et vérification de l’adhésion. La session B3 reste en mémoire. L’espace regroupe le tableau de bord, les tickets affectés, le Copilote, les connaissances, l’activité, les notifications et les paramètres. Le [rapport B5](../docs/phase12/mission-b5-agent-workspace-ai-copilot.md) décrit les contrats, la gestion de la version métier et la recette isolée.

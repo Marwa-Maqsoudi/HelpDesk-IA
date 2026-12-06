@@ -53,9 +53,29 @@ export const routes = [
         lazy: async () => ({ Component: (await import('@/features/auth/WorkspacePages')).RequireAuth }),
         children: [
           { path: '/select-organization', lazy: async () => ({ Component: (await import('@/features/auth/WorkspacePages')).SelectOrganization }) },
-          { path: '/agent', lazy: async () => { const { Workspace } = await import('@/features/auth/WorkspacePages'); return { Component: () => <Workspace area="agent" /> } } },
           { path: '/organization', lazy: async () => { const { Workspace } = await import('@/features/auth/WorkspacePages'); return { Component: () => <Workspace area="organization" /> } } },
           { path: '/admin', lazy: async () => { const { Workspace } = await import('@/features/auth/WorkspacePages'); return { Component: () => <Workspace area="admin" /> } } },
+        ],
+      },
+    ],
+  },
+  {
+    lazy: async () => ({ Component: (await import('@/features/auth/WorkspacePages')).RequireAuth }),
+    ErrorBoundary: NavigationErrorPage,
+    HydrateFallback: LoadingSpinner,
+    children: [
+      {
+        path: '/agent',
+        lazy: async () => ({ Component: (await import('@/features/agent/AgentLayout')).AgentLayout }),
+        children: [
+          { index: true, lazy: async () => ({ Component: (await import('@/features/agent/Dashboard')).Dashboard }) },
+          { path: 'dashboard', lazy: async () => ({ Component: (await import('@/features/agent/Dashboard')).Dashboard }) },
+          { path: 'tickets', lazy: async () => ({ Component: (await import('@/features/agent/TicketList')).TicketList }) },
+          { path: 'tickets/:ticketId', lazy: async () => ({ Component: (await import('@/features/agent/TicketDetail')).TicketDetail }) },
+          { path: 'knowledge', lazy: async () => ({ Component: (await import('@/features/agent/WorkspacePages')).Knowledge }) },
+          { path: 'activity', lazy: async () => ({ Component: (await import('@/features/agent/WorkspacePages')).Activity }) },
+          { path: 'notifications', lazy: async () => ({ Component: (await import('@/features/agent/WorkspacePages')).Notifications }) },
+          { path: 'settings', lazy: async () => ({ Component: (await import('@/features/agent/WorkspacePages')).Settings }) },
         ],
       },
     ],
