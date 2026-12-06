@@ -1,0 +1,118 @@
+{
+  "skip": "Skip to content",
+  "navigation": "Support navigation",
+  "center": "Customer Support Center",
+  "copyright": "© {{year}} HelpDesk IA",
+  "retry": "Try again",
+  "loading": "Please wait…",
+  "nav": {
+    "home": "Home",
+    "directory": "Get support",
+    "track": "Track a ticket",
+    "recover": "Recover your tracking link"
+  },
+  "directory": {
+    "copy": "Find your organization, submit your request, and track its progress securely.",
+    "search": "Search for an organization",
+    "placeholder": "Search by organization name…",
+    "find": "Find your organization",
+    "empty": "No organizations are currently listed.",
+    "noResults": "No organizations match your search.",
+    "more": "Load more organizations",
+    "already": "Already submitted a ticket?",
+    "all": "All organizations"
+  },
+  "deposit": {
+    "title": "Submit a support request",
+    "copy": "Tell the support team about the issue you’re experiencing.",
+    "how": "How it works",
+    "noAccount": "No account required",
+    "noAccountCopy": "You can submit and track a request without creating an account.",
+    "emailFirst": "Check your email. Confirmation is required before your ticket can be created.",
+    "send": "Submit request"
+  },
+  "steps": {
+    "submit": {
+      "title": "Submit your request",
+      "copy": "Tell us about your issue."
+    },
+    "confirm": {
+      "title": "Confirm your email",
+      "copy": "Follow the confirmation link if you receive one."
+    },
+    "process": {
+      "title": "The team reviews your request",
+      "copy": "The support team assesses your issue."
+    },
+    "response": {
+      "title": "View the published reply",
+      "copy": "Open your secure tracking page to read the response when available."
+    }
+  },
+  "fields": {
+    "email": "Your email address",
+    "name": "Your name (optional)",
+    "subject": "Subject",
+    "description": "Description",
+    "describe": "Describe the issue and what you expected to happen…",
+    "length": "{{count}} / 8,000 characters",
+    "reference": "Ticket reference"
+  },
+  "submitted": {
+    "title": "Request submitted",
+    "copy": "If the request is eligible, you’ll receive an email with a confirmation link.",
+    "neutralTitle": "Support requests",
+    "neutral": "Submit a request through your organization’s support portal.",
+    "inbox": "Check your inbox",
+    "confirm": "Confirm your request",
+    "track": "Open your tracking link",
+    "back": "Back to the organization"
+  },
+  "confirm": {
+    "title": "Confirm your support request",
+    "copy": "Confirm your request to allow the support team to process it.",
+    "action": "Confirm my request",
+    "success": "Request confirmed",
+    "wait": "Check your inbox for the separate tracking link.",
+    "missing": "Open the confirmation link from your email."
+  },
+  "tracking": {
+    "title": "Track your support request",
+    "copy": "Check your ticket status and read the published response when available.",
+    "missing": "Reopen the tracking link from your email, or request a new one.",
+    "ready": "Open the secure session for this ticket.",
+    "open": "Open ticket",
+    "created": "Created {{date}}",
+    "updated": "Latest public event {{date}}",
+    "refresh": "Refresh ticket",
+    "progress": "Request progress",
+    "response": "Support response",
+    "wait": "The support team’s response will appear here once it is published."
+  },
+  "recovery": {
+    "copy": "Enter the email address and ticket reference used for your request.",
+    "send": "Request a new link",
+    "ack": "If the information matches an eligible request, you’ll receive an email with tracking instructions."
+  },
+  "statuses": {
+    "received": "Received",
+    "in_progress": "In progress",
+    "closed": "Completed"
+  },
+  "events": {
+    "created": "Ticket created",
+    "started": "Work started",
+    "published": "Response published",
+    "reopened": "Ticket reopened",
+    "closed": "Ticket closed"
+  },
+  "errors": {
+    "validation": "Check the information entered.",
+    "unavailable": "Support is temporarily unavailable. Please try again.",
+    "rate": "Too many requests. Please wait before trying again.",
+    "admission": "This request cannot be confirmed right now. You can try again later.",
+    "invalid": "This confirmation link is invalid, expired, or already used.",
+    "expired": "Your tracking link or session is invalid or has expired. Reopen the email link or recover access.",
+    "organization": "This organization is unavailable."
+  }
+}

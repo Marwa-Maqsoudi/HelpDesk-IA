@@ -20,9 +20,8 @@ export function FinalCTASection() {
           <div className="landing-final-actions">
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="gradient" className="rounded-full"><Link to="/join">{t('hero.join')} <ArrowUpRight aria-hidden="true" /></Link></Button>
-              <Button disabled aria-describedby="join-availability" variant="outline" className="rounded-full">{t('navbar.support')}</Button>
+              <Button asChild variant="outline" className="rounded-full"><Link to="/support">{t('navbar.support')}</Link></Button>
             </div>
-            <p id="join-availability" className="mt-2 text-xs text-muted-foreground">{t('finalCTA.availability')}</p>
           </div>
         </div>
       </div>

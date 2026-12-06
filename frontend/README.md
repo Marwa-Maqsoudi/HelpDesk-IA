@@ -163,4 +163,6 @@ Le routeur central est dans `src/routes/router.tsx` et `RootLayout` héberge la 
 
 La Landing Page lit le catalogue via `GET /api/plans`, transmis à FastAPI sous `/plans` par le proxy Vite en développement. Avec les deux services déjà démarrés, `Invoke-RestMethod http://localhost:5173/api/plans` permet de vérifier le catalogue utilisé. Le [rapport B2](../docs/phase12/mission-b2-landing-page.md) décrit le rendu 3D, le repli SVG et la recette de la Landing Page.
 
-B3 raccorde la connexion, les demandes d’organisation et les invitations. La session reste en mémoire et une actualisation nécessite une nouvelle connexion. Le support et la souscription restent indisponibles jusqu’à leurs missions respectives. Le [rapport B3](../docs/phase12/mission-b3-authentication.md) décrit les contrats, les routes, la session et les précautions de déploiement du lien d’invitation.
+B3 raccorde la connexion, les demandes d’organisation et les invitations. La session reste en mémoire et une actualisation nécessite une nouvelle connexion. Le [rapport B3](../docs/phase12/mission-b3-authentication.md) décrit les contrats, les routes et les précautions de déploiement du lien d’invitation.
+
+B4 ouvre le portail public sur `/support`. Le suivi d’un ticket repose sur le lien reçu par e-mail et reste indépendant de la session B3. Après actualisation, rouvrez le lien de suivi. La souscription reste réservée à sa mission. Le [rapport B4](../docs/phase12/mission-b4-customer-support-portal.md) décrit les routes, les données publiques et la recette isolée.

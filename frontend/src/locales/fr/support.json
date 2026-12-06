@@ -1,0 +1,118 @@
+{
+  "skip": "Aller au contenu",
+  "navigation": "Navigation du support",
+  "center": "Centre de support client",
+  "copyright": "© {{year}} HelpDesk IA",
+  "retry": "Réessayer",
+  "loading": "Veuillez patienter…",
+  "nav": {
+    "home": "Accueil",
+    "directory": "Obtenir de l’aide",
+    "track": "Suivre un ticket",
+    "recover": "Récupérer le lien de suivi"
+  },
+  "directory": {
+    "copy": "Trouvez votre organisation, déposez une demande et suivez son avancement en toute sécurité.",
+    "search": "Rechercher une organisation",
+    "placeholder": "Rechercher par nom d’organisation…",
+    "find": "Trouvez votre organisation",
+    "empty": "Aucune organisation n’est actuellement répertoriée.",
+    "noResults": "Aucune organisation ne correspond à cette recherche.",
+    "more": "Afficher plus d’organisations",
+    "already": "Vous avez déjà envoyé une demande ?",
+    "all": "Toutes les organisations"
+  },
+  "deposit": {
+    "title": "Déposer une demande de support",
+    "copy": "Décrivez le problème rencontré à l’équipe de support.",
+    "how": "Comment ça marche",
+    "noAccount": "Aucun compte requis",
+    "noAccountCopy": "Vous pouvez déposer et suivre une demande sans créer de compte.",
+    "emailFirst": "Consultez votre messagerie. Le ticket est créé après confirmation.",
+    "send": "Envoyer la demande"
+  },
+  "steps": {
+    "submit": {
+      "title": "Envoyez votre demande",
+      "copy": "Décrivez le problème rencontré."
+    },
+    "confirm": {
+      "title": "Confirmez votre adresse",
+      "copy": "Suivez le lien de confirmation si vous le recevez."
+    },
+    "process": {
+      "title": "L’équipe examine la demande",
+      "copy": "L’équipe de support analyse votre problème."
+    },
+    "response": {
+      "title": "Consultez la réponse publiée",
+      "copy": "Ouvrez le suivi sécurisé pour lire la réponse dès qu’elle est disponible."
+    }
+  },
+  "fields": {
+    "email": "Votre adresse e-mail",
+    "name": "Votre nom (facultatif)",
+    "subject": "Objet",
+    "description": "Description",
+    "describe": "Décrivez le problème et le résultat attendu…",
+    "length": "{{count}} / 8 000 caractères",
+    "reference": "Référence du ticket"
+  },
+  "submitted": {
+    "title": "Demande envoyée",
+    "copy": "Si la demande est admissible, vous recevrez un e-mail avec un lien de confirmation.",
+    "neutralTitle": "Demandes de support",
+    "neutral": "Déposez une demande depuis le portail de votre organisation.",
+    "inbox": "Consultez votre messagerie",
+    "confirm": "Confirmez votre demande",
+    "track": "Ouvrez votre lien de suivi",
+    "back": "Retour à l’organisation"
+  },
+  "confirm": {
+    "title": "Confirmez votre demande de support",
+    "copy": "Confirmez votre demande pour permettre son traitement par le support.",
+    "action": "Confirmer ma demande",
+    "success": "Demande confirmée",
+    "wait": "Consultez votre messagerie pour recevoir le lien de suivi séparé.",
+    "missing": "Ouvrez le lien de confirmation depuis votre e-mail."
+  },
+  "tracking": {
+    "title": "Suivez votre demande de support",
+    "copy": "Consultez le statut de votre ticket et la réponse publiée lorsqu’elle est disponible.",
+    "missing": "Rouvrez le lien de suivi reçu par e-mail ou demandez-en un nouveau.",
+    "ready": "Ouvrez la session sécurisée de ce ticket.",
+    "open": "Ouvrir le ticket",
+    "created": "Créé le {{date}}",
+    "updated": "Dernier événement public le {{date}}",
+    "refresh": "Actualiser le ticket",
+    "progress": "Avancement du ticket",
+    "response": "Réponse du support",
+    "wait": "La réponse de l’équipe apparaîtra ici une fois publiée."
+  },
+  "recovery": {
+    "copy": "Saisissez l’adresse e-mail et la référence du ticket utilisé pour votre demande.",
+    "send": "Demander un nouveau lien",
+    "ack": "Si les informations correspondent à une demande admissible, vous recevrez un e-mail avec les instructions de suivi."
+  },
+  "statuses": {
+    "received": "Reçu",
+    "in_progress": "En cours",
+    "closed": "Terminé"
+  },
+  "events": {
+    "created": "Ticket créé",
+    "started": "Traitement commencé",
+    "published": "Réponse publiée",
+    "reopened": "Ticket rouvert",
+    "closed": "Ticket clôturé"
+  },
+  "errors": {
+    "validation": "Vérifiez les informations saisies.",
+    "unavailable": "Le support est temporairement indisponible. Veuillez réessayer.",
+    "rate": "Trop de demandes. Attendez avant de réessayer.",
+    "admission": "Cette demande ne peut pas être confirmée maintenant. Vous pourrez réessayer plus tard.",
+    "invalid": "Ce lien de confirmation est invalide, expiré ou déjà utilisé.",
+    "expired": "Votre lien ou session de suivi est invalide ou expiré. Rouvrez le lien reçu ou récupérez votre accès.",
+    "organization": "Cette organisation est indisponible."
+  }
+}

@@ -2,6 +2,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { NavigationErrorPage, NotFoundPage } from '@/pages/RouteFeedbackPage'
 import { clearInvitation } from '@/features/auth/invitationContext'
+import { clearSupportToken } from '@/features/support/supportLinks'
 
 export const routes = [
   {
@@ -59,12 +60,28 @@ export const routes = [
       },
     ],
   },
+  {
+    path: '/support',
+    lazy: async () => ({ Component: (await import('@/features/support/SupportLayout')).SupportLayout }),
+    ErrorBoundary: NavigationErrorPage,
+    HydrateFallback: LoadingSpinner,
+    children: [
+      { index: true, lazy: async () => ({ Component: (await import('@/features/support/DirectoryPage')).DirectoryPage }) },
+      { path: 'organizations/:slug', lazy: async () => ({ Component: (await import('@/features/support/SupportForms')).OrganizationPortal }) },
+      { path: ':slug', lazy: async () => ({ Component: (await import('@/features/support/SupportForms')).OrganizationPortal }) },
+      { path: 'submitted', lazy: async () => ({ Component: (await import('@/features/support/SupportForms')).SubmittedPage }) },
+      { path: 'recover', lazy: async () => ({ Component: (await import('@/features/support/SupportForms')).RecoveryPage }) },
+      { path: 'confirm', lazy: async () => ({ Component: (await import('@/features/support/TrackingPages')).ConfirmPage }) },
+      { path: 'track', lazy: async () => ({ Component: (await import('@/features/support/TrackingPages')).TrackingPage }) },
+    ],
+  },
 ] satisfies RouteObject[]
 
 export function createAppRouter() {
   const router = createBrowserRouter(routes, { basename: import.meta.env.BASE_URL })
   router.subscribe(({ location }) => {
     const path = location.pathname
+    if (!/\/support\/(confirm|track)$/.test(path)) clearSupportToken()
     if (!['/login', '/accept-invitation', '/invitation/register', '/invitation/reactivate', '/session-expired'].some((entry) => path === entry || path === import.meta.env.BASE_URL.replace(/\/$/, '') + entry)) clearInvitation()
   })
   return router

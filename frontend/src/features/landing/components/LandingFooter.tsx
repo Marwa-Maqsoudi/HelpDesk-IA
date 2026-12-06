@@ -30,7 +30,7 @@ export function LandingFooter() {
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
               <li><a href="#security" className={linkClass}>{t('security.eyebrow')}</a></li>
               <li><a href="#faq" className={linkClass}>{t('navbar.faq')}</a></li>
-              <li><span role="link" aria-disabled="true" aria-describedby="footer-availability">{t('navbar.support')}</span></li>
+              <li><Link to="/support" className={linkClass}>{t('navbar.support')}</Link></li>
             </ul>
           </div>
           <div className="min-w-0">
@@ -39,7 +39,6 @@ export function LandingFooter() {
               <li><Link to="/join" className={linkClass}>{t('hero.join')}</Link></li>
               <li><Link to="/login" className={linkClass}>{t('navbar.signIn')}</Link></li>
             </ul>
-            <p id="footer-availability" className="mt-2 text-xs text-muted-foreground">{t('footer.availability')}</p>
           </div>
         </nav>
         <div className="mt-4 flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-border py-3 text-xs text-muted-foreground">

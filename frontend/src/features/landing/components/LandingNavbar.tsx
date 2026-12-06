@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLandingScrollspy } from '../hooks/useLandingScrollspy'
 import { Menu } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -11,9 +11,6 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 
 const desktopQuery = '(min-width: 80rem)'
 const availableSections = ['features', 'workflow', 'why-us', 'security', 'pricing', 'faq'] as const
-const actions = [
-  { label: 'navbar.support', target: '/support' },
-] as const
 
 export function LandingNavbar() {
   const { t } = useTranslation('landing')
@@ -24,7 +21,6 @@ export function LandingNavbar() {
   const logo = useRef<HTMLAnchorElement>(null)
   const menuTitle = useRef<HTMLHeadingElement>(null)
   const pendingAnchor = useRef<(typeof availableSections)[number] | 'home' | null>(null)
-  const availability = useId()
 
   useEffect(() => {
     const media = window.matchMedia(desktopQuery)
@@ -75,11 +71,7 @@ export function LandingNavbar() {
 
   const accountActions = (
     <div className="flex flex-wrap items-center gap-3 xl:flex-nowrap">
-      {actions.map(({ label, target }) => (
-        <span key={target} role="link" aria-disabled="true" aria-describedby={availability} title={t('navbar.comingSoon')} className="text-sm font-medium whitespace-nowrap text-muted-foreground">
-          {t(label)}
-        </span>
-      ))}
+      <Link to="/support" onClick={closeMenu} className="focus-ring text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-primary">{t('navbar.support')}</Link>
       <Link to="/login" onClick={closeMenu} className="focus-ring text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-primary">{t('navbar.signIn')}</Link>
       <Button asChild variant="gradient" className="min-h-9 shrink-0 rounded-full whitespace-nowrap">
         <Link to="/join" onClick={closeMenu}>{t('hero.join')}</Link>
@@ -93,7 +85,6 @@ export function LandingNavbar() {
         <Link ref={logo} to="/" onClick={goHome} className="focus-ring flex min-h-11 shrink-0 items-center rounded-md">
           <Logo className="w-[8.5rem]" />
         </Link>
-        <p id={availability} className="sr-only">{t('navbar.comingSoon')}</p>
         <Dialog open={open} onOpenChange={setOpen}>
           {desktop ? (
             <>
@@ -143,7 +134,7 @@ export function LandingNavbar() {
             }}
           >
             <DialogTitle ref={menuTitle} tabIndex={-1}>{t('navbar.menuTitle')}</DialogTitle>
-            <DialogDescription>{t('navbar.comingSoon')}</DialogDescription>
+            <DialogDescription>{t('navbar.navigation')}</DialogDescription>
             {navigation}
             {accountActions}
           </DialogContent>
