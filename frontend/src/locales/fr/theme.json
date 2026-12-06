@@ -1,5 +1,6 @@
 {
   "preference": "Préférence de thème",
+  "currentPreference": "Préférence de thème : {{preference}}",
   "light": "Clair",
   "dark": "Sombre",
   "system": "Système",

@@ -140,6 +140,10 @@
   h1, h2, h3, h4 { @apply font-heading; }
 }
 
+.landing-content :where(section[id]) {
+  scroll-margin-block-start: 7rem;
+}
+
 @utility bg-signature { background-image: var(--signature); }
 @utility bg-signature-action { background-image: var(--signature-action); }
 @utility bg-hero-glow { background-image: var(--hero-glow); }

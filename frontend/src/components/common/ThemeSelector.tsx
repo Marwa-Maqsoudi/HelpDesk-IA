@@ -8,11 +8,12 @@ import { useThemeStore } from '@/stores/themeStore'
 const icons = { light: Sun, dark: Moon, system: Monitor }
 const preferences = ['light', 'dark', 'system'] as const satisfies readonly ThemePreference[]
 
-export function ThemeSelector({ container }: { container?: HTMLElement | null }) {
+export function ThemeSelector({ container, compact = false }: { container?: HTMLElement | null; compact?: boolean }) {
   const { t } = useTranslation('theme')
   const preference = useThemeStore((state) => state.preference)
   const setPreference = useThemeStore((state) => state.setPreference)
   const Icon = icons[preference]
+  const label = compact ? t('currentPreference', { preference: t(preference) }) : t('preference')
 
   return (
     <TooltipProvider>
@@ -22,20 +23,20 @@ export function ThemeSelector({ container }: { container?: HTMLElement | null })
           if (selected) setPreference(selected)
         }}>
           <TooltipTrigger asChild>
-            <SelectTrigger className="w-36" aria-label={t('preference')}>
+            <SelectTrigger compact={compact} className={compact ? 'w-11' : 'w-36'} aria-label={label}>
               <SelectValue>
                 <span className="flex items-center gap-2">
                   <Icon aria-hidden="true" className="size-4" />
-                  {t(preference)}
+                  {!compact && t(preference)}
                 </span>
               </SelectValue>
             </SelectTrigger>
           </TooltipTrigger>
-          <SelectContent container={container}>
+          <SelectContent container={container} className={compact ? 'min-w-32' : undefined}>
             {preferences.map((option) => <SelectItem key={option} value={option}>{t(option)}</SelectItem>)}
           </SelectContent>
         </Select>
-        <TooltipContent container={container}>{t('preference')}</TooltipContent>
+        <TooltipContent container={container}>{label}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   )

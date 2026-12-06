@@ -1,0 +1,373 @@
+{
+  "faq": {
+    "eyebrow": "FAQ",
+    "title": "Questions fréquentes.",
+    "description": "Tout ce qu’il faut savoir sur HelpDesk IA.",
+    "pricingLink": "Voir les tarifs",
+    "items": {
+      "product": {
+        "question": "Qu’est-ce que HelpDesk IA ?",
+        "answer": "HelpDesk IA réunit la gestion des tickets, la collaboration en équipe, la recherche documentaire et l’aide à la rédaction par IA dans un même espace de support."
+      },
+      "join": {
+        "question": "Comment mon organisation peut-elle rejoindre HelpDesk IA ?",
+        "answer": "Votre organisation soumet une demande d’accès. Un administrateur de plateforme examine la demande et doit l’approuver avant que l’organisation puisse rejoindre la plateforme."
+      },
+      "customer": {
+        "question": "Les clients doivent-ils créer un compte ?",
+        "answer": "Les clients externes peuvent soumettre une demande via le portail public d’une organisation sans créer de compte. La confirmation par e-mail précède la création du ticket. Un lien ouvre une session de suivi temporaire limitée à ce ticket."
+      },
+      "automation": {
+        "question": "L’IA envoie-t-elle les réponses automatiquement ?",
+        "answer": "L’IA génère des brouillons. Un agent autorisé peut les corriger, les rejeter ou rédiger sa propre réponse. Un agent doit valider la réponse avant de la publier explicitement."
+      },
+      "languages": {
+        "question": "Quelles langues sont prises en charge ?",
+        "answer": "L’interface est disponible en anglais et en français. La classification automatique de la catégorie et de l’intention s’applique actuellement aux tickets détectés comme étant en anglais."
+      },
+      "security": {
+        "question": "Comment les données de mon organisation sont-elles protégées ?",
+        "answer": "La plateforme isole logiquement les organisations, vérifie les permissions par rôle côté serveur et limite la recherche documentaire à l’organisation autorisée."
+      },
+      "plans": {
+        "question": "Quelle est la différence entre Free et Pro ?",
+        "answer": "Les quotas diffèrent selon l’offre. Pro ajoute des statistiques avancées et les exports CSV et PDF pour les rôles autorisés. La section Tarifs affiche le catalogue actuel."
+      },
+      "payments": {
+        "question": "Les paiements Pro sont-ils réels ?",
+        "answer": "Les paiements de l’abonnement Pro sont simulés dans le cadre du projet académique. Aucun paiement réel n’est encaissé."
+      }
+    }
+  },
+  "finalCTA": {
+    "title": "Prêt à transformer votre support client ?",
+    "description": "Réunissez votre équipe, vos connaissances et vos processus assistés par l’IA sur une même plateforme.",
+    "availability": "Les parcours de demande d’accès et de support seront disponibles ultérieurement.",
+    "tagline": "L’assistance de l’IA. L’expertise humaine. Une seule plateforme."
+  },
+  "footer": {
+    "navigation": "Navigation du pied de page",
+    "description": "Un support client intelligent qui associe IA et expertise humaine.",
+    "platform": "Plateforme",
+    "demo": "Démo interactive",
+    "resources": "Ressources",
+    "getStarted": "Premiers pas",
+    "availability": "Liens indisponibles pour le moment.",
+    "copyright": "© {{year}} HelpDesk IA",
+    "academic": "Projet académique · Master Technologies Immersives · ENSAM Casablanca"
+  },
+  "pricing": {
+    "eyebrow": "Tarifs simples",
+    "title": "Des tarifs simples et transparents.",
+    "description": "Choisissez l’offre adaptée à vos besoins.",
+    "loading": "Chargement des offres",
+    "unavailable": "Les offres sont temporairement indisponibles",
+    "errorHelp": "Réessayez pour charger le catalogue actuel.",
+    "empty": "Aucune offre disponible",
+    "emptyHelp": "Le catalogue est actuellement vide.",
+    "partial": "Une seule offre est disponible dans le catalogue.",
+    "perMonth": "par mois",
+    "ctaNote": "Les parcours d’inscription et d’abonnement seront disponibles ultérieurement.",
+    "comparison": "Comparer toutes les fonctionnalités",
+    "feature": "Fonctionnalité",
+    "academic": "Projet académique — Les paiements de l’abonnement Pro sont simulés.",
+    "included": "Inclus",
+    "excluded": "Non inclus",
+    "retry": "Réessayer",
+    "cta": {
+      "free": "Commencer",
+      "pro": "Choisir Pro"
+    },
+    "dashboard": {
+      "standard": "Tableau de bord standard",
+      "advanced": "Tableau de bord avancé"
+    },
+    "rows": {
+      "price": "Prix mensuel",
+      "tickets": "Tickets par mois UTC",
+      "documents": "Documents",
+      "owners": "Propriétaires",
+      "admins": "Admins",
+      "agents": "Agents",
+      "classification": "Classification IA",
+      "rag": "Recherche documentaire",
+      "generation": "Aide à la rédaction",
+      "human_review": "Validation humaine",
+      "portal": "Portail client",
+      "dashboard": "Tableau de bord",
+      "statistics": "Statistiques avancées",
+      "exports": "Exports CSV et PDF"
+    }
+  },
+  "security": {
+    "eyebrow": "Sécurité et confiance",
+    "title": "Sécurité et confidentialité.",
+    "description": "Votre organisation, vos connaissances, vos décisions.",
+    "visual": {
+      "title": "Vos données. Votre contrôle.",
+      "description": "Les règles d’accès déterminent qui peut consulter les tickets et les documents, et qui peut valider une réponse."
+    },
+    "controls": {
+      "isolation": {
+        "title": "Isolation des organisations",
+        "description": "Les tickets et les documents sont rattachés à leur organisation. La recherche documentaire est limitée au périmètre de l’organisation autorisée."
+      },
+      "access": {
+        "title": "Accès selon les rôles",
+        "description": "Le serveur authentifie les utilisateurs et vérifie leurs permissions selon leur rôle. Les mots de passe sont hachés avec Argon2."
+      },
+      "oversight": {
+        "title": "Contrôle humain",
+        "description": "Les agents autorisés peuvent corriger ou rejeter une proposition, ou rédiger leur propre réponse. Un brouillon IA exige une validation humaine et une action explicite de publication."
+      },
+      "audit": {
+        "title": "Audit et traçabilité",
+        "description": "Le journal d’audit couvre certaines opérations administratives et métier, dont les changements d’organisation, d’adhésion ou d’abonnement. Les événements des tickets retracent notamment les affectations et les publications."
+      }
+    },
+    "safeguards": {
+      "local": {
+        "title": "Traitement IA local",
+        "description": "Dans l’architecture actuelle, les classificateurs ML et les embeddings MiniLM s’exécutent localement. Ollama sert le modèle génératif en local."
+      },
+      "tracking": {
+        "title": "Suivi sécurisé des tickets",
+        "description": "Une confirmation par e-mail précède la création du ticket. Un lien de suivi ouvre une session temporaire limitée à ce ticket."
+      },
+      "monitoring": {
+        "title": "Supervision du système",
+        "description": "Des sondes enregistrent la disponibilité des services pour les administrateurs de plateforme."
+      }
+    }
+  },
+  "demo": {
+    "eyebrow": "Démo interactive",
+    "title": "Découvrez HelpDesk IA en action.",
+    "description": "Explorez une simulation du traitement d’un ticket assisté par l’IA.",
+    "fictional": "Simulation · Données fictives",
+    "scenario": "Scénario",
+    "ticket": "Ticket de support",
+    "copilot": "Copilote IA",
+    "customer": "Client : {{name}}",
+    "languageNote": "Les tickets analysés restent en anglais pour respecter le périmètre linguistique du classifieur.",
+    "progress": "Étape {{step}} sur 6 · {{stage}}",
+    "progressLabel": "Progression de la démo",
+    "readyHelp": "Choisissez un scénario et analysez le ticket pour commencer.",
+    "knowledge": "Source documentaire fictive",
+    "draftReply": "Brouillon IA",
+    "manualReply": "Réponse manuelle",
+    "approved": "Réponse validée par un agent humain.",
+    "published": "Publication simulée terminée.",
+    "publicationNote": "Aucun message réel n’a été envoyé. Le ticket est résolu et reste à clôturer explicitement.",
+    "scenarios": {
+      "refund": "Demande de remboursement",
+      "delivery": "Problème de livraison",
+      "technical": "Problème technique"
+    },
+    "status": {
+      "pending": "En attente",
+      "in_progress": "En cours",
+      "resolved": "Résolu"
+    },
+    "stages": {
+      "ready": "Ticket prêt",
+      "classification": "Classification",
+      "knowledge": "Recherche documentaire",
+      "draft": "Rédaction de la réponse",
+      "review": "Validation humaine",
+      "published": "Publication simulée"
+    },
+    "actions": {
+      "reset": "Réinitialiser la démo",
+      "analyze": "Analyser le ticket",
+      "retrieve": "Rechercher dans la base",
+      "generate": "Générer un brouillon",
+      "approve": "Valider la réponse",
+      "reject": "Rejeter et rédiger manuellement",
+      "publish": "Publier la réponse",
+      "revise": "Revenir à la rédaction"
+    },
+    "classification": {
+      "language": "Langue détectée",
+      "english": "Anglais",
+      "category": "Catégorie proposée",
+      "intent": "Intention proposée",
+      "urgency": "Urgence proposée"
+    },
+    "categories": {
+      "REFUND": "Remboursement",
+      "ACCOUNT": "Compte",
+      "DELIVERY": "Livraison"
+    },
+    "intents": {
+      "get_refund": "Obtenir un remboursement",
+      "recover_password": "Réinitialiser le mot de passe",
+      "delivery_period": "Vérifier le délai de livraison"
+    },
+    "urgencies": {
+      "low": "Faible",
+      "medium": "Moyenne",
+      "high": "Élevée"
+    }
+  },
+  "workflow": {
+    "eyebrow": "Fonctionnement",
+    "title": "Comment ça marche ?",
+    "description": "Un parcours assisté, de la demande à la résolution.",
+    "steps": {
+      "submit": {
+        "title": "Déposer une demande",
+        "description": "Le client soumet sa demande et confirme son e-mail."
+      },
+      "classify": {
+        "title": "Analyser et classer",
+        "description": "Détectez la langue et proposez un classement et une urgence lorsque ces traitements sont disponibles."
+      },
+      "retrieve": {
+        "title": "Rechercher les connaissances",
+        "description": "Consultez les documents autorisés de l’organisation."
+      },
+      "draft": {
+        "title": "Générer un brouillon",
+        "description": "Proposez une réponse lorsque les informations sont suffisantes."
+      },
+      "review": {
+        "title": "Validation humaine",
+        "description": "Un agent autorisé valide, corrige ou rejette le brouillon."
+      },
+      "publish": {
+        "title": "Publier la réponse",
+        "description": "La réponse validée est publiée via le suivi sécurisé du client."
+      }
+    },
+    "humanApproval": {
+      "title": "Assistée par l’IA. Validée par un agent.",
+      "description": "La publication résout le ticket. Sa clôture nécessite une action distincte."
+    },
+    "technologies": {
+      "label": "Technologies IA",
+      "machineLearning": "Apprentissage automatique",
+      "retrieval": "Recherche sémantique",
+      "generation": "IA générative"
+    }
+  },
+  "benefits": {
+    "title": "Avantages pour le support",
+    "items": {
+      "faster": {
+        "title": "Réponses plus rapides",
+        "description": "Processus assistés par l’IA."
+      },
+      "organized": {
+        "title": "Support organisé",
+        "description": "Tickets centralisés."
+      },
+      "collaboration": {
+        "title": "Meilleure collaboration",
+        "description": "Équipes de support connectées."
+      },
+      "humanControl": {
+        "title": "Contrôle humain",
+        "description": "Réponses validées par un agent."
+      }
+    }
+  },
+  "features": {
+    "eyebrow": "Fonctionnalités de la plateforme",
+    "title": "Des fonctionnalités pour un support moderne.",
+    "description": "Tout ce dont votre équipe a besoin pour gérer le support client intelligemment.",
+    "items": {
+      "tickets": {
+        "title": "Gestion des tickets",
+        "description": "Centralisez, priorisez, affectez et suivez les demandes de support."
+      },
+      "assistance": {
+        "title": "Assistance par IA",
+        "description": "Classez les tickets en anglais, estimez l’urgence et aidez les agents à rédiger."
+      },
+      "knowledge": {
+        "title": "Base de connaissances",
+        "description": "Retrouvez les informations utiles dans les documents de votre organisation."
+      },
+      "collaboration": {
+        "title": "Collaboration d’équipe",
+        "description": "Gérez les membres, les rôles et les affectations de tickets."
+      },
+      "analytics": {
+        "title": "Analyses et rapports",
+        "description": "Suivez l’activité du support. Pro ajoute les statistiques avancées et les exports."
+      },
+      "portal": {
+        "title": "Portail de support client",
+        "description": "Déposez des demandes et suivez leur avancement en toute sécurité."
+      }
+    }
+  },
+  "navbar": {
+    "navigation": "Navigation de la page d’accueil",
+    "home": "Accueil",
+    "features": "Fonctionnalités",
+    "workflow": "Fonctionnement",
+    "demo": "Démo",
+    "pricing": "Tarifs",
+    "faq": "FAQ",
+    "support": "Assistance",
+    "signIn": "Connexion",
+    "openMenu": "Ouvrir le menu de navigation",
+    "menuTitle": "Navigation",
+    "comingSoon": "Les liens et actions indisponibles sont prévus pour une prochaine version.",
+    "why-us": "Pourquoi nous",
+    "security": "Sécurité"
+  },
+  "hero": {
+    "badge": "Plateforme de support assistée par IA",
+    "titleLead": "Un support plus intelligent.",
+    "titleAccent": "Une meilleure productivité.",
+    "description": "Gérez vos tickets, retrouvez les réponses dans votre base de connaissances et rédigez avec l’aide de l’IA, dans un seul espace.",
+    "highlights": {
+      "assistance": "Support assisté par l’IA",
+      "humanApproval": "Réponses validées par un agent",
+      "teams": "Conçu pour les équipes"
+    },
+    "join": "Rejoindre HelpDesk IA",
+    "explore": "Découvrir la plateforme",
+    "workflowCaption": "Parcours de support · Exemple fictif",
+    "cards": {
+      "ticket": {
+        "title": "Ticket de support",
+        "detail": "HD-204 · Accès au compte"
+      },
+      "classification": {
+        "title": "Classification IA",
+        "detail": "Priorité proposée : élevée"
+      },
+      "knowledge": {
+        "title": "Base de connaissances",
+        "detail": "Guide d’accès trouvé"
+      },
+      "review": {
+        "title": "Validation humaine",
+        "detail": "Un agent relit le brouillon"
+      }
+    }
+  },
+  "why": {
+    "title": "Pourquoi choisir HelpDesk IA ?",
+    "time": {
+      "title": "Gagner du temps",
+      "description": "Réduisez les tâches répétitives et concentrez-vous sur les besoins des clients."
+    },
+    "reliable": {
+      "title": "Fiable et efficace",
+      "description": "Structurez le support grâce aux connaissances partagées et aux processus communs."
+    },
+    "customers": {
+      "title": "Mieux accompagner les clients",
+      "description": "Offrez un support plus cohérent et personnalisé."
+    },
+    "growth": {
+      "title": "Évoluer avec votre équipe",
+      "description": "Adaptez votre espace de support à la croissance de votre organisation."
+    }
+  }
+}

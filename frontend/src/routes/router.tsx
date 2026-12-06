@@ -1,6 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
-import { HomePage } from '@/pages/HomePage'
 import { NavigationErrorPage, NotFoundPage } from '@/pages/RouteFeedbackPage'
 
 export const routes = [
@@ -13,7 +12,17 @@ export const routes = [
     ErrorBoundary: NavigationErrorPage,
     HydrateFallback: LoadingSpinner,
     children: [
-      { index: true, Component: HomePage },
+      {
+        index: true,
+        lazy: async () => {
+          const [{ LandingPage }, { LandingNavbar }, { LandingFooter }] = await Promise.all([
+            import('@/features/landing/LandingPage'),
+            import('@/features/landing/components/LandingNavbar'),
+            import('@/features/landing/components/LandingFooter'),
+          ])
+          return { Component: LandingPage, handle: { Header: LandingNavbar, Footer: LandingFooter } }
+        },
+      },
       {
         path: 'design-system',
         lazy: async () => {

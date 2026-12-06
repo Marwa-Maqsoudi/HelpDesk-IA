@@ -8,10 +8,20 @@ export const SelectValue = Primitive.Value
 export const SelectGroup = Primitive.Group
 export const SelectLabel = Primitive.Label
 
-export function SelectTrigger({ className, children, ...props }: ComponentPropsWithRef<typeof Primitive.Trigger>) {
+type SelectTriggerProps = ComponentPropsWithRef<typeof Primitive.Trigger> & { compact?: boolean }
+
+export function SelectTrigger({ className, children, compact = false, ...props }: SelectTriggerProps) {
   return (
-    <Primitive.Trigger className={cn('focus-ring interactive flex min-h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-sm disabled:opacity-50 data-[placeholder]:text-muted-foreground', className)} {...props}>
-      {children}<Primitive.Icon asChild><ChevronDown aria-hidden="true" className="size-4 opacity-70" /></Primitive.Icon>
+    <Primitive.Trigger
+      className={cn(
+        'focus-ring interactive flex min-h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-sm disabled:opacity-50 data-[placeholder]:text-muted-foreground',
+        compact && 'min-h-11 justify-center border-border bg-transparent px-2 hover:border-input hover:bg-muted data-[state=open]:bg-muted',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      {!compact && <Primitive.Icon asChild><ChevronDown aria-hidden="true" className="size-4 opacity-70" /></Primitive.Icon>}
     </Primitive.Trigger>
   )
 }

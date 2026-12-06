@@ -1,0 +1,373 @@
+{
+  "faq": {
+    "eyebrow": "FAQ",
+    "title": "Frequently Asked Questions.",
+    "description": "Everything you need to know about HelpDesk IA.",
+    "pricingLink": "See pricing",
+    "items": {
+      "product": {
+        "question": "What is HelpDesk IA?",
+        "answer": "HelpDesk IA brings ticket management, team collaboration, knowledge retrieval and AI-assisted drafting into one support workspace."
+      },
+      "join": {
+        "question": "How can my organization join HelpDesk IA?",
+        "answer": "Your organization submits an access request. A platform administrator reviews it and must approve it before the organization can join."
+      },
+      "customer": {
+        "question": "Do customers need an account?",
+        "answer": "External customers can submit requests through an organization’s public portal without creating an account. Email confirmation is required before a ticket is created. A tracking link opens a time-limited session for that ticket."
+      },
+      "automation": {
+        "question": "Does AI automatically send responses?",
+        "answer": "AI generates drafts. An authorized agent can edit or reject a draft, or write a reply manually. An agent must approve the response before explicitly publishing it."
+      },
+      "languages": {
+        "question": "Which languages are supported?",
+        "answer": "The interface is available in English and French. Automatic category and intent classification currently applies to tickets detected as English."
+      },
+      "security": {
+        "question": "How is my organization’s data protected?",
+        "answer": "The platform logically isolates organizations, checks permissions by role on the server, and limits knowledge retrieval to the authorized organization."
+      },
+      "plans": {
+        "question": "What is the difference between Free and Pro?",
+        "answer": "The plans have different quotas. Pro adds advanced statistics and CSV and PDF exports for authorized roles. The pricing section shows the current catalogue."
+      },
+      "payments": {
+        "question": "Are Pro payments real?",
+        "answer": "Pro subscription payments are simulated as part of the academic project. No real payment is collected."
+      }
+    }
+  },
+  "finalCTA": {
+    "title": "Ready to transform your customer support?",
+    "description": "Bring your team, knowledge and AI-assisted workflows together in one intelligent platform.",
+    "availability": "Access requests and customer support will be available in future releases.",
+    "tagline": "AI-assisted support. Human expertise. One platform."
+  },
+  "footer": {
+    "navigation": "Footer navigation",
+    "description": "Intelligent customer support powered by AI and human expertise.",
+    "platform": "Platform",
+    "demo": "Interactive demo",
+    "resources": "Resources",
+    "getStarted": "Get started",
+    "availability": "Links currently unavailable.",
+    "copyright": "© {{year}} HelpDesk IA",
+    "academic": "Academic project · Master Technologies Immersives · ENSAM Casablanca"
+  },
+  "pricing": {
+    "eyebrow": "Simple Pricing",
+    "title": "Simple and Transparent Pricing.",
+    "description": "Choose the plan that fits your needs.",
+    "loading": "Loading plans",
+    "unavailable": "Plans are temporarily unavailable",
+    "errorHelp": "Try again to load the current catalogue.",
+    "empty": "No plans available",
+    "emptyHelp": "The catalogue is currently empty.",
+    "partial": "Only one plan is available in the catalogue.",
+    "perMonth": "per month",
+    "ctaNote": "Registration and subscription actions are coming later.",
+    "comparison": "Compare all features",
+    "feature": "Feature",
+    "academic": "Academic project — Pro subscription payments are simulated.",
+    "included": "Included",
+    "excluded": "Not included",
+    "retry": "Retry",
+    "cta": {
+      "free": "Get started",
+      "pro": "Choose Pro"
+    },
+    "dashboard": {
+      "standard": "Standard dashboard",
+      "advanced": "Advanced dashboard"
+    },
+    "rows": {
+      "price": "Monthly price",
+      "tickets": "Tickets per UTC month",
+      "documents": "Documents",
+      "owners": "Owners",
+      "admins": "Admins",
+      "agents": "Agents",
+      "classification": "AI classification",
+      "rag": "Knowledge retrieval",
+      "generation": "Drafting assistance",
+      "human_review": "Human review",
+      "portal": "Customer portal",
+      "dashboard": "Dashboard",
+      "statistics": "Advanced statistics",
+      "exports": "CSV and PDF exports"
+    }
+  },
+  "security": {
+    "eyebrow": "Security & Trust",
+    "title": "Security & Privacy.",
+    "description": "Your organization, your knowledge, your decisions.",
+    "visual": {
+      "title": "Your data. Your control.",
+      "description": "Access rules govern who can consult tickets and documents and who can approve a reply."
+    },
+    "controls": {
+      "isolation": {
+        "title": "Organization Isolation",
+        "description": "Tickets and documents belong to their organization. Knowledge retrieval is scoped to the authorized organization."
+      },
+      "access": {
+        "title": "Role-Based Access",
+        "description": "The server authenticates users and checks permissions according to their roles. Passwords are hashed with Argon2."
+      },
+      "oversight": {
+        "title": "Human Oversight",
+        "description": "Authorized agents can edit or reject a proposed reply, or write their own. AI drafts are published only after human approval and an explicit publication action."
+      },
+      "audit": {
+        "title": "Audit & Traceability",
+        "description": "Audit records cover selected administrative and business actions, including changes to organizations, memberships and subscriptions. Ticket events record workflow actions such as assignment and publication."
+      }
+    },
+    "safeguards": {
+      "local": {
+        "title": "Local AI Processing",
+        "description": "In the current architecture, ML classifiers and MiniLM embeddings run locally. Ollama serves the generative model locally."
+      },
+      "tracking": {
+        "title": "Secure Ticket Tracking",
+        "description": "Email confirmation verifies the request before a ticket is created. A tracking link opens a time-limited session scoped to that ticket."
+      },
+      "monitoring": {
+        "title": "System Monitoring",
+        "description": "Service checks record availability for platform administrators to review."
+      }
+    }
+  },
+  "demo": {
+    "eyebrow": "Interactive Demo",
+    "title": "Experience HelpDesk IA in action.",
+    "description": "Explore a simulated AI-assisted support workflow.",
+    "fictional": "Simulation · Fictional data",
+    "scenario": "Scenario",
+    "ticket": "Support Ticket",
+    "copilot": "AI Copilot",
+    "customer": "Customer: {{name}}",
+    "languageNote": "Sample tickets are written in English.",
+    "progress": "Step {{step}} of 6 · {{stage}}",
+    "progressLabel": "Demo progress",
+    "readyHelp": "Select a scenario and analyze the ticket to start.",
+    "knowledge": "Fictional knowledge source",
+    "draftReply": "AI draft",
+    "manualReply": "Manual reply",
+    "approved": "Response approved by a human reviewer.",
+    "published": "Simulated publication complete.",
+    "publicationNote": "No real message was sent. The ticket is resolved and remains open for explicit closure.",
+    "scenarios": {
+      "refund": "Refund request",
+      "delivery": "Delivery issue",
+      "technical": "Technical issue"
+    },
+    "status": {
+      "pending": "Pending",
+      "in_progress": "In progress",
+      "resolved": "Resolved"
+    },
+    "stages": {
+      "ready": "Ticket ready",
+      "classification": "Classification",
+      "knowledge": "Knowledge retrieval",
+      "draft": "Response drafting",
+      "review": "Human review",
+      "published": "Simulated publication"
+    },
+    "actions": {
+      "reset": "Reset Demo",
+      "analyze": "Analyze Ticket",
+      "retrieve": "Retrieve Knowledge",
+      "generate": "Generate Draft",
+      "approve": "Approve Response",
+      "reject": "Reject and Write Manually",
+      "publish": "Publish Response",
+      "revise": "Back to Editing"
+    },
+    "classification": {
+      "language": "Detected language",
+      "english": "English",
+      "category": "Suggested category",
+      "intent": "Suggested intent",
+      "urgency": "Suggested urgency"
+    },
+    "categories": {
+      "REFUND": "Refund",
+      "ACCOUNT": "Account",
+      "DELIVERY": "Delivery"
+    },
+    "intents": {
+      "get_refund": "Request a refund",
+      "recover_password": "Recover password",
+      "delivery_period": "Check delivery period"
+    },
+    "urgencies": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    }
+  },
+  "workflow": {
+    "eyebrow": "How it works",
+    "title": "How It Works?",
+    "description": "A simple and intelligent process from request to resolution.",
+    "steps": {
+      "submit": {
+        "title": "Submit a request",
+        "description": "The customer submits a request and confirms their email."
+      },
+      "classify": {
+        "title": "Analyze & classify",
+        "description": "Detect language and suggest classification and urgency where supported."
+      },
+      "retrieve": {
+        "title": "Retrieve knowledge",
+        "description": "Search authorized organization documents for relevant information."
+      },
+      "draft": {
+        "title": "Generate a draft",
+        "description": "Suggest a reply when sufficient information is available."
+      },
+      "review": {
+        "title": "Human review",
+        "description": "An authorized agent approves, edits or rejects the draft."
+      },
+      "publish": {
+        "title": "Publish response",
+        "description": "Publish the approved reply through secure customer tracking."
+      }
+    },
+    "humanApproval": {
+      "title": "AI-assisted. Human-approved.",
+      "description": "Publication resolves the ticket. Closing it requires a separate action."
+    },
+    "technologies": {
+      "label": "AI technologies",
+      "machineLearning": "Machine Learning",
+      "retrieval": "Semantic Retrieval",
+      "generation": "Generative AI"
+    }
+  },
+  "benefits": {
+    "title": "Support benefits",
+    "items": {
+      "faster": {
+        "title": "Faster responses",
+        "description": "AI-assisted workflows."
+      },
+      "organized": {
+        "title": "Organized support",
+        "description": "Centralized tickets."
+      },
+      "collaboration": {
+        "title": "Better collaboration",
+        "description": "Connected support teams."
+      },
+      "humanControl": {
+        "title": "Human control",
+        "description": "Agent-reviewed responses."
+      }
+    }
+  },
+  "features": {
+    "eyebrow": "Platform Features",
+    "title": "Powerful Features for Modern Support.",
+    "description": "Everything your team needs to manage customer support intelligently.",
+    "items": {
+      "tickets": {
+        "title": "Ticket Management",
+        "description": "Centralize, prioritize, assign and track support requests."
+      },
+      "assistance": {
+        "title": "AI-Powered Assistance",
+        "description": "Classify English tickets, suggest urgency and assist agents with drafting."
+      },
+      "knowledge": {
+        "title": "Knowledge Base",
+        "description": "Retrieve relevant information from your organization’s documents."
+      },
+      "collaboration": {
+        "title": "Team Collaboration",
+        "description": "Manage members, roles and ticket assignments."
+      },
+      "analytics": {
+        "title": "Analytics & Reports",
+        "description": "Monitor support activity. Pro adds advanced reporting and exports."
+      },
+      "portal": {
+        "title": "Customer Support Portal",
+        "description": "Submit requests and securely track their progress."
+      }
+    }
+  },
+  "navbar": {
+    "navigation": "Landing page navigation",
+    "home": "Home",
+    "features": "Features",
+    "workflow": "How it works",
+    "demo": "Demo",
+    "pricing": "Pricing",
+    "faq": "FAQ",
+    "support": "Get support",
+    "signIn": "Sign in",
+    "openMenu": "Open navigation menu",
+    "menuTitle": "Navigation",
+    "comingSoon": "Unavailable links and actions are planned for a future release.",
+    "why-us": "Why us",
+    "security": "Security"
+  },
+  "hero": {
+    "badge": "AI-Powered Helpdesk Platform",
+    "titleLead": "Smarter Support.",
+    "titleAccent": "Greater Productivity.",
+    "description": "Manage support tickets, find answers in your knowledge base, and draft replies with AI assistance in one workspace.",
+    "highlights": {
+      "assistance": "AI-assisted support",
+      "humanApproval": "Human-approved replies",
+      "teams": "Built for teams"
+    },
+    "join": "Join HelpDesk IA",
+    "explore": "Explore Platform",
+    "workflowCaption": "Support workflow · Fictional example",
+    "cards": {
+      "ticket": {
+        "title": "Support Ticket",
+        "detail": "HD-204 · Account access"
+      },
+      "classification": {
+        "title": "AI Classification",
+        "detail": "Suggested priority: High"
+      },
+      "knowledge": {
+        "title": "Knowledge Base",
+        "detail": "Access guide found"
+      },
+      "review": {
+        "title": "Human Review",
+        "detail": "Agent reviews the draft"
+      }
+    }
+  },
+  "why": {
+    "title": "Why Choose HelpDesk IA?",
+    "time": {
+      "title": "Save time",
+      "description": "Reduce repetitive support work and focus on customer needs."
+    },
+    "reliable": {
+      "title": "Reliable & efficient",
+      "description": "Keep support organized with shared knowledge and structured workflows."
+    },
+    "customers": {
+      "title": "Delight your customers",
+      "description": "Provide a more consistent and personalized support experience."
+    },
+    "growth": {
+      "title": "Built for growth",
+      "description": "Adapt your support workspace as your organization grows."
+    }
+  }
+}

@@ -1,5 +1,6 @@
 {
   "preference": "Theme preference",
+  "currentPreference": "Theme preference: {{preference}}",
   "light": "Light",
   "dark": "Dark",
   "system": "System",

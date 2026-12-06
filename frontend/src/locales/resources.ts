@@ -4,14 +4,16 @@ import enTickets from './en/tickets.json' with { type: 'json' }
 import enValidation from './en/validation.json' with { type: 'json' }
 import enErrors from './en/errors.json' with { type: 'json' }
 import enDesignSystem from './en/design-system.json' with { type: 'json' }
+import enLanding from './en/landing.json' with { type: 'json' }
 import frCommon from './fr/common.json' with { type: 'json' }
 import frTheme from './fr/theme.json' with { type: 'json' }
 import frTickets from './fr/tickets.json' with { type: 'json' }
 import frValidation from './fr/validation.json' with { type: 'json' }
 import frErrors from './fr/errors.json' with { type: 'json' }
 import frDesignSystem from './fr/design-system.json' with { type: 'json' }
+import frLanding from './fr/landing.json' with { type: 'json' }
 
 export const resources = {
-  en: { common: enCommon, theme: enTheme, tickets: enTickets, validation: enValidation, errors: enErrors, 'design-system': enDesignSystem },
-  fr: { common: frCommon, theme: frTheme, tickets: frTickets, validation: frValidation, errors: frErrors, 'design-system': frDesignSystem },
+  en: { common: enCommon, theme: enTheme, tickets: enTickets, validation: enValidation, errors: enErrors, 'design-system': enDesignSystem, landing: enLanding },
+  fr: { common: frCommon, theme: frTheme, tickets: frTickets, validation: frValidation, errors: frErrors, 'design-system': frDesignSystem, landing: frLanding },
 } as const

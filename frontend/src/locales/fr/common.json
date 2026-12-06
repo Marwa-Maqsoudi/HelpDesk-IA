@@ -4,10 +4,8 @@
     "home": "Accueil",
     "designSystem": "Design System"
   },
-  "home": {
-    "description": "Accueil temporaire de HelpDesk IA. Explorez le Design System pour découvrir les composants du frontend."
-  },
   "language": "Langue de l’interface",
+  "selectedLanguage": "Langue de l’interface : {{language}}",
   "skip": "Aller au contenu",
   "close": "Fermer",
   "loading": "Chargement…",
