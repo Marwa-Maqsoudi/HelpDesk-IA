@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUpRight, Check, Sparkles } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { HeroVisual } from '@/features/landing/components/HeroVisual'
@@ -21,14 +22,13 @@ export function HeroSection() {
         </h1>
         <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">{t('hero.description')}</p>
         <div className="mt-7 flex flex-wrap items-center gap-3">
-          <Button variant="gradient" disabled aria-describedby="landing-join-note" className="min-h-11 rounded-full disabled:opacity-90">
-            {t('hero.join')} <ArrowUpRight aria-hidden="true" />
+          <Button asChild variant="gradient" className="min-h-11 rounded-full">
+            <Link to="/join">{t('hero.join')} <ArrowUpRight aria-hidden="true" /></Link>
           </Button>
           <Button asChild variant="outline" className="min-h-11 rounded-full">
             <a href="#features">{t('hero.explore')} <ArrowDown aria-hidden="true" /></a>
           </Button>
         </div>
-        <p id="landing-join-note" className="sr-only">{t('navbar.comingSoon')}</p>
         <ul role="list" className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-muted-foreground sm:text-sm lg:gap-x-3 lg:text-xs xl:flex-nowrap">
           {highlights.map((key) => (
             <li key={key} className="flex items-center gap-1.5">

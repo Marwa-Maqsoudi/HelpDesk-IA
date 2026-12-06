@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Logo } from '@/components/common/Logo'
 
@@ -35,8 +36,8 @@ export function LandingFooter() {
           <div className="min-w-0">
             <h2 className="text-sm font-bold">{t('footer.getStarted')}</h2>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li><span role="link" aria-disabled="true" aria-describedby="footer-availability">{t('hero.join')}</span></li>
-              <li><span role="link" aria-disabled="true" aria-describedby="footer-availability">{t('navbar.signIn')}</span></li>
+              <li><Link to="/join" className={linkClass}>{t('hero.join')}</Link></li>
+              <li><Link to="/login" className={linkClass}>{t('navbar.signIn')}</Link></li>
             </ul>
             <p id="footer-availability" className="mt-2 text-xs text-muted-foreground">{t('footer.availability')}</p>
           </div>

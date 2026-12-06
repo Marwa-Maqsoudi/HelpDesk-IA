@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Logo } from '@/components/common/Logo'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,7 @@ export function FinalCTASection() {
           </div>
           <div className="landing-final-actions">
             <div className="flex flex-wrap gap-2">
-              <Button disabled aria-describedby="join-availability" variant="gradient" className="rounded-full disabled:opacity-90">{t('hero.join')} <ArrowUpRight aria-hidden="true" /></Button>
+              <Button asChild variant="gradient" className="rounded-full"><Link to="/join">{t('hero.join')} <ArrowUpRight aria-hidden="true" /></Link></Button>
               <Button disabled aria-describedby="join-availability" variant="outline" className="rounded-full">{t('navbar.support')}</Button>
             </div>
             <p id="join-availability" className="mt-2 text-xs text-muted-foreground">{t('finalCTA.availability')}</p>

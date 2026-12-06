@@ -1,3 +1,5 @@
+import enAuth from './en/auth.json' with { type: 'json' }
+import frAuth from './fr/auth.json' with { type: 'json' }
 import enCommon from './en/common.json' with { type: 'json' }
 import enTheme from './en/theme.json' with { type: 'json' }
 import enTickets from './en/tickets.json' with { type: 'json' }
@@ -14,6 +16,6 @@ import frDesignSystem from './fr/design-system.json' with { type: 'json' }
 import frLanding from './fr/landing.json' with { type: 'json' }
 
 export const resources = {
-  en: { common: enCommon, theme: enTheme, tickets: enTickets, validation: enValidation, errors: enErrors, 'design-system': enDesignSystem, landing: enLanding },
-  fr: { common: frCommon, theme: frTheme, tickets: frTickets, validation: frValidation, errors: frErrors, 'design-system': frDesignSystem, landing: frLanding },
+  en: { auth: enAuth, common: enCommon, theme: enTheme, tickets: enTickets, validation: enValidation, errors: enErrors, 'design-system': enDesignSystem, landing: enLanding },
+  fr: { auth: frAuth, common: frCommon, theme: frTheme, tickets: frTickets, validation: frValidation, errors: frErrors, 'design-system': frDesignSystem, landing: frLanding },
 } as const

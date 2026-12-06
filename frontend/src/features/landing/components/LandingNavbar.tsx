@@ -13,7 +13,6 @@ const desktopQuery = '(min-width: 80rem)'
 const availableSections = ['features', 'workflow', 'why-us', 'security', 'pricing', 'faq'] as const
 const actions = [
   { label: 'navbar.support', target: '/support' },
-  { label: 'navbar.signIn', target: '/login' },
 ] as const
 
 export function LandingNavbar() {
@@ -81,8 +80,9 @@ export function LandingNavbar() {
           {t(label)}
         </span>
       ))}
-      <Button variant="gradient" disabled aria-describedby={availability} className="min-h-9 shrink-0 rounded-full whitespace-nowrap disabled:opacity-100">
-        {t('hero.join')}
+      <Link to="/login" onClick={closeMenu} className="focus-ring text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-primary">{t('navbar.signIn')}</Link>
+      <Button asChild variant="gradient" className="min-h-9 shrink-0 rounded-full whitespace-nowrap">
+        <Link to="/join" onClick={closeMenu}>{t('hero.join')}</Link>
       </Button>
     </div>
   )
