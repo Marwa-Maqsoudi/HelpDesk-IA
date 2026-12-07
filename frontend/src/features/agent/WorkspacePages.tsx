@@ -1,9 +1,11 @@
 import { Activity as ActivityIcon, BookOpen, CircleCheck, ChevronRight, Clock, Eye, EyeOff, FileText, Globe2, LockKeyhole, Mail, Monitor, Moon, Palette, Search, ShieldCheck, SlidersHorizontal, Sparkles, Sun, UserRound } from 'lucide-react'
 import { FeedbackPreferences } from '@/features/notifications/FeedbackPreferences'
 import { NotificationCenter } from '@/features/notifications/NotificationCenter'
+import { ProfileIdentity } from '@/components/common/ProfileIdentity'
+import { PageHeader } from '@/components/common/PageHeader'
 import { StatCard } from '@/components/common/StatCard'
 import { ticketReference, useAgent, useDate, useRecordLabel } from './hooks'
-import { lazy, Suspense, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -134,19 +136,11 @@ export function Notifications() {
   return <NotificationCenter base="/agent" />
 }
 
-const narrowSettings = '(max-width: 640px)'
-function watchSettingsLayout(onChange: () => void) {
-  const media = window.matchMedia(narrowSettings)
-  media.addEventListener('change', onChange)
-  return () => media.removeEventListener('change', onChange)
-}
-
-export function Settings({ roleName, horizontal = false, platform = false }: { roleName?: string; horizontal?: boolean; platform?: boolean }) {
+export function Settings({ roleName, platform = false }: { roleName?: string; platform?: boolean }) {
   const { t } = useTranslation('agent')
   const scope = useAgent()
   const profile = useAuthStore((s) => s.session?.profile)
   const organization = useAuthStore((s) => s.workspace?.name)
-  const narrow = useSyncExternalStore(watchSettingsLayout, () => window.matchMedia(narrowSettings).matches, () => false)
   const changeName = useMutation({
     gcTime: 0,
     mutationFn: (fullName: string) => agentRequest<{ id: number; full_name: string }>(scope, 'PATCH', `/users/${scope.user}`, {
@@ -160,10 +154,9 @@ export function Settings({ roleName, horizontal = false, platform = false }: { r
     },
   })
   const { key } = useLocation()
-  const initials = profile?.full_name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
   return <section className="agent-account agent-settings">
-    <header className="agent-account-heading"><h1>{t('settings')}</h1><p>{t('settingsIntro')}</p></header>
-    <Tabs key={key} className={horizontal ? 'org-settings-layout' : 'agent-settings-layout'} defaultValue="profile" orientation={horizontal || narrow ? 'horizontal' : 'vertical'}>
+    <PageHeader variant="workspace" title={t('settings')} description={t('settingsIntro')} />
+    <Tabs key={key} className="workspace-settings-tabs" defaultValue="profile" orientation="horizontal">
       <TabsList className="agent-settings-nav" aria-label={t('settings')}>
         <TabsTrigger value="profile"><UserRound />{t('profile')}</TabsTrigger>
         <TabsTrigger value="preferences"><SlidersHorizontal />{t('preferences')}</TabsTrigger>
@@ -172,8 +165,7 @@ export function Settings({ roleName, horizontal = false, platform = false }: { r
       <TabsContent id="my-profile" className="agent-settings-content" value="profile">
         <Panel title={t('personalInformation')} icon={<UserRound />}>
           <div className="agent-settings-identity">
-            <span className="agent-avatar" aria-hidden="true">{initials}</span>
-            <div><strong>{profile?.full_name}</strong><p>{!platform && <>{organization} · </>}{roleName ?? t('role')}</p></div>
+            <ProfileIdentity name={profile?.full_name ?? ''} role={[!platform ? organization : undefined, roleName ?? t('role')].filter(Boolean).join(' · ')} />
           </div>
           <form className="agent-settings-form" key={profile?.full_name} onSubmit={(event) => {
             event.preventDefault()
@@ -181,7 +173,7 @@ export function Settings({ roleName, horizontal = false, platform = false }: { r
             if (!changeName.isPending && name.length >= 2 && name !== profile?.full_name) changeName.mutate(name)
           }}>
             <label>{t('fullName')}<Input name="name" required minLength={2} maxLength={150} defaultValue={profile?.full_name} autoComplete="name" /></label>
-            <label>{t('emailAddress')}<span className="agent-readonly-field"><Mail /><Input readOnly value={profile?.email ?? ''} /><LockKeyhole /></span></label>
+            <div className="workspace-settings-email"><span>{t('emailAddress')}</span><p><Mail aria-hidden="true" size={16} /><span>{profile?.email}</span><LockKeyhole aria-hidden="true" size={16} /></p></div>
             {!platform && <label>{t('organization')}<span className="agent-readonly-field"><Globe2 /><Input readOnly value={organization ?? ''} /><LockKeyhole /></span></label>}
             {changeName.error && <div className="agent-form-wide"><QueryError error={changeName.error} /></div>}
             {changeName.isSuccess && <p className="agent-form-wide" role="status">{t('updatedSuccessfully')}</p>}

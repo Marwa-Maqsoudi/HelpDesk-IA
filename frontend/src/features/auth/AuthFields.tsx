@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import type { ApiError } from '@/services/api/errors'
 
 export function AuthHeading({ title, description }: { title: string; description: string }) {
-  return <header className="mb-6"><h1 tabIndex={-1} className="text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h1><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p></header>
+  return <header className="auth-heading mb-4"><h1 tabIndex={-1} className="text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h1><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p></header>
 }
 
 type FieldProps = { id: string; label: string; invalid?: boolean; multiline?: boolean; type?: string; autoComplete?: string; registration: UseFormRegisterReturn }

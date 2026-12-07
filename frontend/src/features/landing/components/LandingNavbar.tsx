@@ -9,8 +9,8 @@ import { ThemeSelector } from '@/components/common/ThemeSelector'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
-const desktopQuery = '(min-width: 80rem)'
-const availableSections = ['features', 'workflow', 'why-us', 'security', 'pricing', 'faq'] as const
+const desktopQuery = '(min-width: 82rem)'
+const availableSections = ['features', 'workflow', 'why-us', 'security', 'faq'] as const
 
 export function LandingNavbar() {
   const { t } = useTranslation('landing')
@@ -47,7 +47,7 @@ export function LandingNavbar() {
   }
 
   const navigation = (
-    <nav aria-label={t('navbar.navigation')} className="flex flex-col gap-1.5 xl:flex-row xl:items-center xl:gap-1">
+    <nav aria-label={t('navbar.navigation')} className="landing-nav-links">
       <Link to="/" onClick={goHome} aria-current={!active ? 'page' : undefined} className="landing-nav-link focus-ring">
         {t('navbar.home')}
       </Link>
@@ -63,17 +63,17 @@ export function LandingNavbar() {
   )
 
   const preferences = (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="landing-nav-preferences">
       <ThemeSelector compact />
       <LanguageSelector compact />
     </div>
   )
 
   const accountActions = (
-    <div className="flex flex-wrap items-center gap-3 xl:flex-nowrap">
+    <div className="landing-nav-actions">
       <Link to="/support" onClick={closeMenu} className="focus-ring text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-primary">{t('navbar.support')}</Link>
       <Link to="/login" onClick={closeMenu} className="focus-ring text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-primary">{t('navbar.signIn')}</Link>
-      <Button asChild variant="gradient" className="min-h-9 shrink-0 rounded-full whitespace-nowrap">
+      <Button asChild variant="gradient" className="landing-nav-join min-h-9 shrink-0 rounded-full whitespace-nowrap">
         <Link to="/join" onClick={closeMenu}>{t('hero.join')}</Link>
       </Button>
     </div>
@@ -83,13 +83,13 @@ export function LandingNavbar() {
     <header ref={navbar} className="landing-navbar sticky top-0 z-40">
       <div className="landing-nav-inner">
         <Link ref={logo} to="/" onClick={goHome} className="focus-ring flex min-h-11 shrink-0 items-center rounded-md">
-          <Logo className="w-[8.5rem]" />
+          <Logo className="landing-nav-logo" />
         </Link>
         <Dialog open={open} onOpenChange={setOpen}>
           {desktop ? (
             <>
               {navigation}
-              <div className="flex items-center gap-3">{preferences}{accountActions}</div>
+              <div className="landing-nav-tools">{preferences}{accountActions}</div>
             </>
           ) : (
             <div className="flex items-center gap-1">

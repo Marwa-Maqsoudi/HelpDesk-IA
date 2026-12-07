@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/common/PageHeader'
 import { Columns3, LayoutGrid, List, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ticketReference, useAgent, useDate, priorities, statuses } from './hooks'
@@ -50,7 +51,8 @@ export function TicketList() {
   }
 
   return <>
-    <header className='agent-heading'><div><h1>{t('tickets')}</h1><p>{t('assignedOnly')}</p></div><Button variant='outline' disabled={query.isFetching} onClick={() => void query.refetch()}>{t('refresh')}</Button></header>
+    <PageHeader variant="workspace" title={t('tickets')} description={t('assignedOnly')}
+      actions={<Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>{t('refresh')}</Button>} />
     <div className="agent-filter-toolbar">
       <label className="agent-filter-search">{t('search')}
         <div className="agent-field-icon"><Search size={16} /><Input value={search} placeholder={t('searchTickets')} maxLength={100} onChange={(event) => {

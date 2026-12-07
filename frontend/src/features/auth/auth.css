@@ -35,3 +35,8 @@
   @keyframes auth-float { 50% { transform: translateY(-4px); } }
   @keyframes auth-appear { from { opacity: .7; transform: translateY(4px); } }
 }
+.auth-main:has(.auth-join-form) { padding-top:clamp(.45rem,1.8vh,1rem); }
+.auth-main :is(input,textarea) { max-width:100%; }
+.auth-main .auth-join-form textarea { min-height:5.2rem; }
+.auth-main .auth-heading { margin-bottom:clamp(.65rem,2vh,1rem); }
+[data-reduced-motion=true] .auth-layout :is(.auth-robot,.auth-step-body) { animation:none; }

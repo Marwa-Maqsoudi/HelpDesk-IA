@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/common/PageHeader'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ArrowRight, Bell, Check, CheckCheck, CircleAlert, CircleCheck, Sparkles, Ticket, TriangleAlert } from 'lucide-react'
@@ -123,11 +124,9 @@ export function NotificationCenter({ base }: { base: string }) {
     mark.mutate(action, { onSuccess: () => { if (unread) setCursors([undefined]) } })
   }
   return <section className="agent-account agent-inbox unified-inbox">
-    <header className="agent-heading agent-account-heading">
-      <div><h1>{t('notifications')}</h1><p>{t('notificationIntro')}</p></div>
-      <div className="agent-actions">{count !== undefined && <span className="agent-inbox-count" aria-live="polite">{t('unreadCount', { count })}</span>}
-        <Button variant="outline" disabled={mark.isPending || !list.data?.unread_count} onClick={() => read([audience])}><CheckCheck />{t('readAll')}</Button></div>
-    </header>
+    <PageHeader variant="workspace" title={t('notifications')} description={t('notificationIntro')}
+      actions={<>{count !== undefined && <span className="agent-inbox-count" aria-live="polite">{t('unreadCount', { count })}</span>}
+        <Button variant="outline" disabled={mark.isPending || !list.data?.unread_count} onClick={() => read([audience])}><CheckCheck />{t('readAll')}</Button></>} />
     <div className="agent-inbox-toolbar">
       {scopes.length > 1 && <div className="agent-segment" role="group" aria-label={t('notificationScope')}>
         {scopes.map((value) => <Button key={value} variant="ghost" aria-pressed={audience === value}

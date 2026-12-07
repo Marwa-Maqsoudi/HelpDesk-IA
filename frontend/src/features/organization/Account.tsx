@@ -10,5 +10,5 @@ export function OrganizationNotifications() {
 export function OrganizationSettings() {
   const { t } = useTranslation('organization')
   const scope = useOrganization()
-  return <Settings horizontal roleName={t(scope.role)} />
+  return <Settings roleName={t(scope.role)} />
 }

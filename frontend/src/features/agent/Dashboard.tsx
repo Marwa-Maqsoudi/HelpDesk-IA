@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/common/PageHeader'
 import { WorkspaceSkeleton } from '@/components/common/WorkspaceSkeleton'
 import { HeroStaticFallback } from '@/features/landing/components/HeroStaticFallback'
 import { useAgent, priorities, statuses } from './hooks'
@@ -42,11 +43,11 @@ export function Dashboard() {
   const percent = (value: number) => new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 1 }).format(counts?.total ? value / counts.total : 0)
   const copilot = decisions && (['accepted', 'corrected', 'rejected'] as const).map((key) => ({ name: t(key), value: decisions[key] }))
   return <>
-    <header className="agent-heading"><div className="agent-greeting"><div className="agent-robot"><HeroStaticFallback /></div><div><h1>{t('welcome', { name: profile ?? '' })}</h1><p>{t('overview')}</p></div></div>
-      <label className="agent-period"><CalendarDays size={17} /><select aria-label={t('period')} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+    <PageHeader variant="workspace" leading={<div className="agent-robot"><HeroStaticFallback /></div>}
+      title={t('welcome', { name: profile ?? '' })} description={t('overview')}
+      actions={<label className="agent-period"><CalendarDays size={17} /><select aria-label={t('period')} value={days} onChange={(e) => setDays(Number(e.target.value))}>
         {[7, 30, 90].map((value) => <option value={value} key={value}>{t('days', { count: value })}</option>)}
-      </select></label>
-    </header>
+      </select></label>} />
     {stats.isError ? <QueryError error={stats.error} retry={stats.refetch} /> : !counts ? <WorkspaceSkeleton kind="dashboard" /> : <>
       <p>{t('dashboardScope')}</p><div className="agent-metrics">
         <StatCard label={t('assigned')} value={counts.total} icon={<TicketIcon />} />

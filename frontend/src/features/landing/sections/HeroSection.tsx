@@ -12,16 +12,16 @@ export function HeroSection() {
   return (
     <section aria-labelledby="landing-hero-title" className="landing-hero">
       <div className="min-w-0">
-        <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold tracking-wide text-foreground sm:text-sm">
+        <p className="landing-hero-badge inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold tracking-wide text-foreground sm:text-sm">
           <Sparkles aria-hidden="true" className="size-4 shrink-0 text-primary" />
           {t('hero.badge')}
         </p>
         <h1 id="landing-hero-title" className="landing-hero-title mt-5 font-extrabold">
-          <span className="block">{t('hero.titleLead')}</span>{' '}
-          <span className="landing-title-accent block">{t('hero.titleAccent')}</span>
+          <span className="landing-hero-lead block">{t('hero.titleLead')}</span>{' '}
+          <span className="landing-hero-accent block"><span className="landing-title-accent">{t('hero.titleAccent')}</span></span>
         </h1>
-        <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">{t('hero.description')}</p>
-        <div className="mt-7 flex flex-wrap items-center gap-3">
+        <p className="landing-hero-description mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">{t('hero.description')}</p>
+        <div className="landing-hero-actions mt-7 flex flex-wrap items-center gap-3">
           <Button asChild variant="gradient" className="min-h-11 rounded-full">
             <Link to="/join">{t('hero.join')} <ArrowUpRight aria-hidden="true" /></Link>
           </Button>

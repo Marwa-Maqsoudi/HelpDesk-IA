@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Logo } from '@/components/common/Logo'
 
-const platformLinks = ['features', 'workflow', 'why-us', 'pricing'] as const
+const platformLinks = ['features', 'workflow', 'why-us'] as const
 
 const linkClass = 'focus-ring inline-block rounded-sm hover:text-primary hover:underline underline-offset-4'
 
@@ -10,7 +10,7 @@ export function LandingFooter() {
   const { t } = useTranslation('landing')
 
   return (
-    <footer className="border-t border-border bg-card">
+    <footer className="landing-footer bg-card">
       <div className="landing-container pt-5 sm:pt-6">
         <nav aria-label={t('footer.navigation')} className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:gap-x-8">
           <div className="col-span-2 min-w-0 md:col-span-1">

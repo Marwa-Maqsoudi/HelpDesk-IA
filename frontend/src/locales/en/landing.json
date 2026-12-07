@@ -3,7 +3,6 @@
     "eyebrow": "FAQ",
     "title": "Frequently Asked Questions.",
     "description": "Everything you need to know about HelpDesk IA.",
-    "pricingLink": "See pricing",
     "items": {
       "product": {
         "question": "What is HelpDesk IA?",
@@ -31,7 +30,7 @@
       },
       "plans": {
         "question": "What is the difference between Free and Pro?",
-        "answer": "The plans have different quotas. Pro adds advanced statistics and CSV and PDF exports for authorized roles. The pricing section shows the current catalogue."
+        "answer": "The plans have different quotas. Pro adds advanced statistics and CSV and PDF exports for authorized roles. Organization owners can compare the plans in their workspace."
       },
       "payments": {
         "question": "Are Pro payments real?",
@@ -55,49 +54,6 @@
     "availability": "Links currently unavailable.",
     "copyright": "© {{year}} HelpDesk IA",
     "academic": "Academic project · Master Technologies Immersives · ENSAM Casablanca"
-  },
-  "pricing": {
-    "eyebrow": "Simple Pricing",
-    "title": "Simple and Transparent Pricing.",
-    "description": "Choose the plan that fits your needs.",
-    "loading": "Loading plans",
-    "unavailable": "Plans are temporarily unavailable",
-    "errorHelp": "Try again to load the current catalogue.",
-    "empty": "No plans available",
-    "emptyHelp": "The catalogue is currently empty.",
-    "partial": "Only one plan is available in the catalogue.",
-    "perMonth": "per month",
-    "ctaNote": "Registration and subscription actions are coming later.",
-    "comparison": "Compare all features",
-    "feature": "Feature",
-    "academic": "Academic project — Pro subscription payments are simulated.",
-    "included": "Included",
-    "excluded": "Not included",
-    "retry": "Retry",
-    "cta": {
-      "free": "Get started",
-      "pro": "Choose Pro"
-    },
-    "dashboard": {
-      "standard": "Standard dashboard",
-      "advanced": "Advanced dashboard"
-    },
-    "rows": {
-      "price": "Monthly price",
-      "tickets": "Tickets per UTC month",
-      "documents": "Documents",
-      "owners": "Owners",
-      "admins": "Admins",
-      "agents": "Agents",
-      "classification": "AI classification",
-      "rag": "Knowledge retrieval",
-      "generation": "Drafting assistance",
-      "human_review": "Human review",
-      "portal": "Customer portal",
-      "dashboard": "Dashboard",
-      "statistics": "Advanced statistics",
-      "exports": "CSV and PDF exports"
-    }
   },
   "security": {
     "eyebrow": "Security & Trust",
@@ -213,31 +169,25 @@
   "workflow": {
     "eyebrow": "How it works",
     "title": "How It Works?",
-    "description": "A simple and intelligent process from request to resolution.",
+    "description": "Every draft goes through human review before publication.",
     "steps": {
       "submit": {
-        "title": "Submit a request",
-        "description": "The customer submits a request and confirms their email."
+        "title": "Submit a request"
       },
       "classify": {
-        "title": "Analyze & classify",
-        "description": "Detect language and suggest classification and urgency where supported."
+        "title": "Analyze & classify"
       },
       "retrieve": {
-        "title": "Retrieve knowledge",
-        "description": "Search authorized organization documents for relevant information."
+        "title": "Retrieve knowledge"
       },
       "draft": {
-        "title": "Generate a draft",
-        "description": "Suggest a reply when sufficient information is available."
+        "title": "Generate a draft"
       },
       "review": {
-        "title": "Human review",
-        "description": "An authorized agent approves, edits or rejects the draft."
+        "title": "Human review"
       },
       "publish": {
-        "title": "Publish response",
-        "description": "Publish the approved reply through secure customer tracking."
+        "title": "Publish response"
       }
     },
     "humanApproval": {
@@ -309,7 +259,6 @@
     "features": "Features",
     "workflow": "How it works",
     "demo": "Demo",
-    "pricing": "Pricing",
     "faq": "FAQ",
     "support": "Get support",
     "signIn": "Sign in",

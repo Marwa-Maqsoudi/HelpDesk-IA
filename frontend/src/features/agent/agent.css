@@ -153,7 +153,6 @@
   --muted: #eaf0f9;
   --card: var(--agent-surface);
   --border: var(--agent-border);
-  background: #f4f6fa;
   grid-template-columns: 14.75rem minmax(0, 1fr);
   font-size: .875rem;
 }
@@ -166,7 +165,6 @@
   --input: #586d8d;
   --ring: #81b6ff;
   --muted: #162945;
-  background: #0b1426;
 }
 .agent-top { position: sticky; top: 0; z-index: 10; min-height: 3.4rem; }
 .agent-sidebar { background-color: #fff; }
@@ -288,7 +286,7 @@
 
 /* Neutral workspace surfaces and brand accents */
 .agent-shell { --agent-chart-hover: #eaf0f9; --agent-border: #dbe0e8; --muted: #edf0f5; }
-.dark .agent-shell { --agent-surface: #1c2029; --agent-border: #343a47; --muted: #282d38; --agent-chart-hover: #363c49; --agent-link: #9dbdff; background: #101116; }
+.dark .agent-shell { --agent-surface: #1c2029; --agent-border: #343a47; --muted: #282d38; --agent-chart-hover: #363c49; --agent-link: #9dbdff; }
 .dark .agent-sidebar { background-color: #101116; }
 .agent-sidebar nav a[aria-current="page"] { background: linear-gradient(105deg,#174ab6 0%,#462483 72%,#941835 100%); }
 .agent-reference { color: var(--agent-link); white-space: nowrap; font-size: .75rem; font-weight: 650; font-variant-numeric: tabular-nums; text-decoration: none; }

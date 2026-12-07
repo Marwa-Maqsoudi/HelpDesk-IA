@@ -3,7 +3,6 @@
     "eyebrow": "FAQ",
     "title": "Questions fréquentes.",
     "description": "Tout ce qu’il faut savoir sur HelpDesk IA.",
-    "pricingLink": "Voir les tarifs",
     "items": {
       "product": {
         "question": "Qu’est-ce que HelpDesk IA ?",
@@ -31,7 +30,7 @@
       },
       "plans": {
         "question": "Quelle est la différence entre Free et Pro ?",
-        "answer": "Les quotas diffèrent selon l’offre. Pro ajoute des statistiques avancées et les exports CSV et PDF pour les rôles autorisés. La section Tarifs affiche le catalogue actuel."
+        "answer": "Les offres ont des quotas différents. Pro ajoute des statistiques avancées et des exports CSV et PDF pour les rôles autorisés. Les propriétaires peuvent comparer les offres depuis leur espace."
       },
       "payments": {
         "question": "Les paiements Pro sont-ils réels ?",
@@ -55,49 +54,6 @@
     "availability": "Liens indisponibles pour le moment.",
     "copyright": "© {{year}} HelpDesk IA",
     "academic": "Projet académique · Master Technologies Immersives · ENSAM Casablanca"
-  },
-  "pricing": {
-    "eyebrow": "Tarifs simples",
-    "title": "Des tarifs simples et transparents.",
-    "description": "Choisissez l’offre adaptée à vos besoins.",
-    "loading": "Chargement des offres",
-    "unavailable": "Les offres sont temporairement indisponibles",
-    "errorHelp": "Réessayez pour charger le catalogue actuel.",
-    "empty": "Aucune offre disponible",
-    "emptyHelp": "Le catalogue est actuellement vide.",
-    "partial": "Une seule offre est disponible dans le catalogue.",
-    "perMonth": "par mois",
-    "ctaNote": "Les parcours d’inscription et d’abonnement seront disponibles ultérieurement.",
-    "comparison": "Comparer toutes les fonctionnalités",
-    "feature": "Fonctionnalité",
-    "academic": "Projet académique — Les paiements de l’abonnement Pro sont simulés.",
-    "included": "Inclus",
-    "excluded": "Non inclus",
-    "retry": "Réessayer",
-    "cta": {
-      "free": "Commencer",
-      "pro": "Choisir Pro"
-    },
-    "dashboard": {
-      "standard": "Tableau de bord standard",
-      "advanced": "Tableau de bord avancé"
-    },
-    "rows": {
-      "price": "Prix mensuel",
-      "tickets": "Tickets par mois UTC",
-      "documents": "Documents",
-      "owners": "Propriétaires",
-      "admins": "Admins",
-      "agents": "Agents",
-      "classification": "Classification IA",
-      "rag": "Recherche documentaire",
-      "generation": "Aide à la rédaction",
-      "human_review": "Validation humaine",
-      "portal": "Portail client",
-      "dashboard": "Tableau de bord",
-      "statistics": "Statistiques avancées",
-      "exports": "Exports CSV et PDF"
-    }
   },
   "security": {
     "eyebrow": "Sécurité et confiance",
@@ -213,31 +169,25 @@
   "workflow": {
     "eyebrow": "Fonctionnement",
     "title": "Comment ça marche ?",
-    "description": "Un parcours assisté, de la demande à la résolution.",
+    "description": "Chaque brouillon est validé par un agent avant publication.",
     "steps": {
       "submit": {
-        "title": "Déposer une demande",
-        "description": "Le client soumet sa demande et confirme son e-mail."
+        "title": "Déposer une demande"
       },
       "classify": {
-        "title": "Analyser et classer",
-        "description": "Détectez la langue et proposez un classement et une urgence lorsque ces traitements sont disponibles."
+        "title": "Analyser et classer"
       },
       "retrieve": {
-        "title": "Rechercher les connaissances",
-        "description": "Consultez les documents autorisés de l’organisation."
+        "title": "Rechercher les connaissances"
       },
       "draft": {
-        "title": "Générer un brouillon",
-        "description": "Proposez une réponse lorsque les informations sont suffisantes."
+        "title": "Générer un brouillon"
       },
       "review": {
-        "title": "Validation humaine",
-        "description": "Un agent autorisé valide, corrige ou rejette le brouillon."
+        "title": "Validation humaine"
       },
       "publish": {
-        "title": "Publier la réponse",
-        "description": "La réponse validée est publiée via le suivi sécurisé du client."
+        "title": "Publier la réponse"
       }
     },
     "humanApproval": {
@@ -309,7 +259,6 @@
     "features": "Fonctionnalités",
     "workflow": "Fonctionnement",
     "demo": "Démo",
-    "pricing": "Tarifs",
     "faq": "FAQ",
     "support": "Assistance",
     "signIn": "Connexion",

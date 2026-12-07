@@ -222,9 +222,6 @@
 .dark .org-main [data-tone=deep-red] { --org-tone:#f58899; }
 .org-main .org-qr { margin-inline:auto; }
 .org-transfer { color:var(--destructive); }
-.org-settings-layout > .agent-settings-nav { display:flex; flex-wrap:wrap; max-width:100%; align-items:center; }
-.org-settings-layout .agent-settings-nav button { flex-direction:row; }
-.org-settings-layout .agent-settings-content { min-width:0; width:100%; margin-top:.75rem; }
 @media(max-width:700px) {
   .org-profile-form { grid-template-columns:minmax(0,1fr); }
   .org-pipeline-arrow { display:none; }

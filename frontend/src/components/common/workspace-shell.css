@@ -76,3 +76,4 @@
 @media (prefers-reduced-motion: reduce) {
   .workspace-shell.workspace-shell { transition: none; }
 }
+.page-heading.page-heading-monitoring { border-inline-start-color:var(--brand-red); }

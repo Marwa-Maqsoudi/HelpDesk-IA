@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/common/PageHeader'
 import { WorkspaceSkeleton } from '@/components/common/WorkspaceSkeleton'
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useDeferredValue, useId, useState, type FormEvent, type ReactNode } from 'react'
@@ -140,7 +141,8 @@ function DirectoryFilter({ name, directory }: { name: string; directory: 'organi
 
 function Head({ title, children }: { title: Page; children?: ReactNode }) {
   const { t } = useTranslation('platform')
-  return <header className="org-heading platform-heading" data-section={title}><div><h1>{t(title)}</h1><p>{t(`subtitle.${title}`)}</p></div>{children}</header>
+  return <PageHeader variant="workspace" className={title === 'system-health' ? 'page-heading-monitoring' : undefined}
+    title={t(title)} description={t(`subtitle.${title}`)} actions={children} />
 }
 
 function Grid({ rows, columns }: { rows: Row[]; columns: Column[] }) {
@@ -681,7 +683,7 @@ export function AdminPage() {
     case 'analytics': return <Analytics />
     case 'system-health': return <MonitoringPage />
     case 'notifications': return <NotificationCenter base="/admin" />
-    case 'settings': return <Settings platform horizontal roleName={t('platformRole')} />
+    case 'settings': return <Settings platform roleName={t('platformRole')} />
     case 'requests': case 'organizations': case 'users': case 'subscriptions': case 'transactions': case 'audit-logs':
       return <Listings key={kind} kind={kind} />
     default: return <Empty />

@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/common/PageHeader'
 import { ProfileIdentity } from '@/components/common/ProfileIdentity'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -40,7 +41,7 @@ export function Team() {
   const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / 10) - 1))
   const pageItems = filtered.slice(currentPage * 10, (currentPage + 1) * 10)
   return <>
-    <header className="org-heading"><div><h1>{t('team')}</h1><p>{t('teamIntro')}</p></div></header>
+    <PageHeader variant="workspace" title={t('team')} description={t('teamIntro')} />
     {members.data && <div className="org-metrics">
       <Metric label={t('totalMembers')} value={members.data.length} icon={Users} tone="blue" />
       <Metric label={t('owner')} value={members.data.filter((member) => member.role === 'owner').length} icon={Crown} tone="gold" />

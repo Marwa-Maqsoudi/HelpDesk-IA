@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/common/PageHeader'
 import { WorkspaceSkeleton } from '@/components/common/WorkspaceSkeleton'
 import { ProfileIdentity } from '@/components/common/ProfileIdentity'
 import { lazy, Suspense, useState } from 'react'
@@ -60,15 +61,15 @@ function AnalyticsView({ overview = false }: { overview?: boolean }) {
   const recent = (result?.recent_tickets ?? []).slice(0, 7)
   const members = new Map(profiles.data?.map((member) => [member.user_id, member]))
   return <>
-    <header className={overview ? 'org-hero' : 'org-heading org-report-heading'}><div><h1>{t(overview ? 'organizationOverview' : 'analytics')}</h1>
-      <p>{overview ? scope.name + ' · ' + t('dashboardIntro') : t('periodHelp')}</p></div>
-      <div className="org-actions"><label className="org-period"><CalendarDays size={18} /><select aria-label={t('period')} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+    <PageHeader variant={overview ? "standard" : "workspace"} className={overview ? "org-hero" : "org-report-heading"}
+      title={t(overview ? 'organizationOverview' : 'analytics')}
+      description={overview ? scope.name + ' · ' + t('dashboardIntro') : t('periodHelp')}
+      actions={<div className="org-actions"><label className="org-period"><CalendarDays size={18} /><select aria-label={t('period')} value={days} onChange={(e) => setDays(Number(e.target.value))}>
         {[7, 30, 90].map((day) => <option value={day} key={day}>{t('days', { count: day })}</option>)}
         {!overview && <option value={0}>{t('customPeriod')}</option>}
       </select></label>
       {!overview && result?.plan === 'pro' && (['csv', 'pdf'] as const).map((format) => <Button variant="outline" key={format}
-        disabled={exporting.isPending} onClick={() => exporting.mutate(format)}><Download />{t('exportFormat', { format: format.toUpperCase() })}</Button>)}</div>
-    </header>
+        disabled={exporting.isPending} onClick={() => exporting.mutate(format)}><Download />{t('exportFormat', { format: format.toUpperCase() })}</Button>)}</div>} />
     {!overview && exporting.error && <QueryError error={exporting.error} />}
     {!overview && days === 0 && <form className="org-actions org-filters" onSubmit={(event) => {
       event.preventDefault()

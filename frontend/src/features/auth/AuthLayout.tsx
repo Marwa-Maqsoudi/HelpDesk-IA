@@ -33,12 +33,12 @@ export function AuthLayout() {
         <div><p className="font-heading text-3xl font-bold">{t('brandTitle')}</p><p className="mt-3 text-sm text-muted-foreground">{t('brandCopy')}</p></div>
       </aside>
       <div className="flex min-w-0 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-8">
-          <Link to="/" className="focus-ring flex min-h-10 items-center gap-2 rounded text-sm"><ArrowLeft className="size-4" aria-hidden="true" />{t('home')}</Link>
+        <header className="auth-top flex items-center justify-between gap-2 px-4 py-2 sm:px-8">
+          <Link to="/" className="focus-ring grid size-10 place-items-center rounded-md text-foreground hover:bg-muted" aria-label={t('home')} title={t('home')}><ArrowLeft className="size-5" aria-hidden="true" /></Link>
           <div className="flex gap-2"><ThemeSelector compact /><LanguageSelector compact /></div>
         </header>
-        <main id="content" className="auth-main mx-auto w-full max-w-2xl flex-1 px-5 py-6 sm:px-9">
-          <Logo className="mb-6 w-36 lg:hidden" />
+        <main id="content" className="auth-main mx-auto w-full max-w-2xl flex-1 px-5 py-3 sm:px-9">
+          <Logo className="mb-4 w-36 lg:hidden" />
           <Outlet />
         </main>
         <footer className="px-5 pb-5 text-center text-xs text-muted-foreground">{t('copyright', { year: new Date().getFullYear() })}</footer>

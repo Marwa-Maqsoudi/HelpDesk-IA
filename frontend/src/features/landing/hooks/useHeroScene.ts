@@ -1,3 +1,4 @@
+import { useFeedback } from '@/stores/feedbackStore'
 import { useEffect, useState, type RefObject } from 'react'
 
 function supportsWebGL2() {
@@ -13,6 +14,7 @@ function supportsWebGL2() {
 }
 
 export function useHeroScene(stage: RefObject<HTMLElement | null>) {
+  const reduced = useFeedback((state) => state.reducedMotion)
   const [near, setNear] = useState(false)
   const [active, setActive] = useState(false)
   const [allowed, setAllowed] = useState(false)
@@ -58,10 +60,10 @@ export function useHeroScene(stage: RefObject<HTMLElement | null>) {
 
   // Initializing a temporary context is only necessary for an eligible visitor.
   useEffect(() => {
-    if (!allowed || !near || supported !== null) return
+    if (reduced || !allowed || !near || supported !== null) return
     const scheduled = window.setTimeout(() => setSupported(supportsWebGL2()), 0)
     return () => window.clearTimeout(scheduled)
-  }, [allowed, near, supported])
+  }, [allowed, near, supported, reduced])
 
-  return { allowed: allowed && supported === true, near, active }
+  return { allowed: !reduced && allowed && supported === true, near, active }
 }

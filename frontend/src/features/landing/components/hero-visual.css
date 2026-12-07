@@ -51,3 +51,9 @@
   .hero-card-review { --float-delay: -4.5s; }
   @keyframes hero-card-float { 50% { translate: 0 -4px; } }
 }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-reduced-motion=true]) .hero-workflow[data-renderer=static][data-animated=true] .hero-static {
+    animation:hero-static-float 6.5s ease-in-out infinite;
+  }
+  @keyframes hero-static-float { 50% { transform:translateY(-3px); } }
+}

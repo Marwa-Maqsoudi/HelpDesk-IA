@@ -71,7 +71,7 @@ export function JoinPage() {
         </form>
       ) : (
         <div>
-          <ol className="auth-stepper mb-5 text-xs font-semibold text-muted-foreground">
+          <ol className="auth-stepper mb-3 text-xs font-semibold text-muted-foreground">
             {steps.map((key, index) => (
               <li key={key} className={index === step ? 'auth-step text-primary' : 'auth-step'} data-complete={index < step} aria-current={index === step ? 'step' : undefined}>
                 <span className="auth-step-marker" aria-hidden="true">{index < step ? <Check className="size-4" /> : index + 1}</span>
@@ -81,7 +81,7 @@ export function JoinPage() {
           </ol>
           <h2 className="mb-2 font-bold" tabIndex={-1} ref={marker}>{t(`steps.${steps[step]}`)}</h2>
           {step === 1 && <p className="mb-3 text-sm text-muted-foreground">{t('organizationDetailsCopy')}</p>}
-          <form noValidate className="space-y-4" onSubmit={(event) => {
+          <form noValidate className="auth-join-form space-y-3" onSubmit={(event) => {
             if (step < 2) {
               event.preventDefault()
               void trigger(step === 0 ? [...personal] : [...organizationFields], { shouldFocus: true }).then((valid) => { if (valid) move(step + 1) })
@@ -90,7 +90,7 @@ export function JoinPage() {
                 send({ name, email, organization_type, description }, { full_name, personal_email, password }))(event)
             }
           }}>
-            <div className="auth-step-body space-y-3" key={step}>
+            <div className="auth-step-body space-y-2.5" key={step}>
             {step < 2 && (step === 0 ? personal : organizationFields).map((key) => (
               <AuthField key={key} registration={register(key)} id={key} label={t(`fields.${key}`)} invalid={!!errors[key]} multiline={key === 'description'}
                 type={key === 'password' || key === 'confirm' ? 'password' : key.endsWith('email') ? 'email' : 'text'}

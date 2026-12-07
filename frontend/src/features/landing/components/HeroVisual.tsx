@@ -52,7 +52,7 @@ export function HeroVisual() {
       aria-labelledby="workflow-preview-caption"
       className="hero-workflow focus-ring"
       data-renderer={renderer}
-      data-animated={renderer === 'webgl' && active}
+      data-animated={active}
       onPointerMove={(event) => {
         if (event.pointerType !== 'mouse' || renderer !== 'webgl') return
         const bounds = event.currentTarget.getBoundingClientRect()
