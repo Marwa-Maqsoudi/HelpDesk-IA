@@ -79,7 +79,7 @@ class SubscriptionService:
 
     def record(self, event: str, old: str | None, new: str, now: datetime,
                actor_id: int | None = None, payment_id: int | None = None,
-               period_end: datetime | None = None) -> None:
+               period_end: datetime | None = None) -> SubscriptionHistory:
         history = SubscriptionHistory(
             organization_id=self.organization_id, event=event, old_plan=old, new_plan=new,
             actor_id=actor_id, payment_id=payment_id, occurred_at=now, period_end=period_end,
@@ -90,6 +90,7 @@ class SubscriptionService:
             record_audit(self.db, f"subscription_{event}", self.organization_id, actor_id=actor_id,
                          organization_id=self.organization_id, source=("subscription_history", history.id),
                          details={"plan": new})
+        return history
 
     def initialize(self, now: datetime) -> Subscription:
         subscription = Subscription(
@@ -361,6 +362,14 @@ class SubscriptionService:
             event=event, due_at=due_at, subject=subject, body=body,
         ))
 
+    def can_renew(self, plan_code: str) -> bool:
+        return plan_code == "pro" or self.db.scalar(
+            select(SubscriptionHistory.id).where(
+                SubscriptionHistory.organization_id == self.organization_id,
+                SubscriptionHistory.new_plan == "pro",
+            ).limit(1)
+        ) is not None
+
     def pay(self, actor_id: int, operation: str, status: str, key: str) -> SimulatedPayment:
         self.access(actor_id, owner=True)
         previous = self.db.scalar(select(SimulatedPayment).where(
@@ -374,12 +383,7 @@ class SubscriptionService:
         subscription, _, now = self.effective()
         if operation == "upgrade" and subscription.plan_code == "pro":
             raise problem("already_pro", "L’organisation dispose déjà de Pro.")
-        if operation == "renew" and subscription.plan_code == "free" and not self.db.scalar(
-            select(SubscriptionHistory.id).where(
-                SubscriptionHistory.organization_id == self.organization_id,
-                SubscriptionHistory.new_plan == "pro",
-            ).limit(1)
-        ):
+        if operation == "renew" and not self.can_renew(subscription.plan_code):
             raise problem("invalid_renewal", "Aucune période Pro à renouveler.")
         plan = self.db.get(Plan, "pro")
         payment = SimulatedPayment(
@@ -427,6 +431,8 @@ class SubscriptionService:
             raise problem("invalid_cancellation", "Une période Pro active est requise.")
         if subscription.cancel_at_end != value:
             subscription.cancel_at_end = value
-            self.record("canceled" if value else "resumed", "pro", "pro", now,
-                        actor_id, period_end=subscription.ends_at)
+            event = "canceled" if value else "resumed"
+            history = self.record(event, "pro", "pro", now, actor_id, period_end=subscription.ends_at)
+            notify_roles(self.db, f"subscription-history:{history.id}", f"subscription_{event}",
+                         self.organization_id, ("owner",), data={"event": event})
         return subscription

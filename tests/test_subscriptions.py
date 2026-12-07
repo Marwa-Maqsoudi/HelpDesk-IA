@@ -293,3 +293,56 @@ def test_subscription_api_permissions_payment_and_usage(billing_db):
             assert client.get("/admin/subscriptions/1", headers=headers(4)).json()["plan"]["code"] == "pro"
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+def test_b8_payment_filters_summary_and_cancellation_notifications(billing_db):
+    from fastapi.testclient import TestClient
+
+    from app.core.security import create_access_token
+    from app.database import get_db
+    from app.main import app
+    from app.models.notification import Notification
+    from app.services.subscription_service import now_utc
+
+    db = billing_db
+    db.add(OrganizationMember(organization_id=1, user_id=5, role="admin"))
+    db.commit()
+    app.dependency_overrides[get_db] = lambda: db
+    def auth(actor, key=None):
+        headers = {"Authorization": f"Bearer {create_access_token(actor)}"}
+        if key:
+            headers["Idempotency-Key"] = key
+        return headers
+
+    try:
+        with TestClient(app) as client:
+            base = "/organizations/1/subscription"
+            assert client.get(base, headers=auth(1)).json()["can_renew"] is False
+            failed = client.post(base + "/upgrade", headers=auth(1, "b8-fail"), json={"result": "failed"}).json()
+            paid = client.post(base + "/upgrade", headers=auth(1, "b8-pay"), json={"result": "success"}).json()
+            assert failed["status"] == "failed" and paid["status"] == "success"
+            assert client.get(base, headers=auth(1)).json()["can_renew"] is True
+            assert client.get(base, headers=auth(5)).json()["can_renew"] is False
+            assert client.post(base + "/upgrade", headers=auth(1, "b8-pay"), json={"result": "success"}).json() == paid
+            for action in ("cancel", "cancel", "resume"):
+                assert client.post(base + "/" + action, headers=auth(1)).status_code == 200
+            assert db.scalars(select(Notification.kind).where(
+                Notification.kind.in_(("subscription_canceled", "subscription_resumed"))
+            ).order_by(Notification.id)).all() == ["subscription_canceled", "subscription_resumed"]
+            day = now_utc().date()
+            window = {"start": day.isoformat(), "end": (day + timedelta(days=1)).isoformat()}
+            path = base + "/payments"
+            assert client.get(path, headers=auth(1), params={
+                **window, "search": paid["reference"][:8], "status": "success", "operation": "upgrade",
+            }).json() == [paid]
+            assert client.get(path, headers=auth(1), params={**window, "operation": "renew"}).json() == []
+            assert len(client.get(path, headers=auth(1), params={**window, "limit": 1}).json()) == 1
+            summary = client.get(path + "/summary", headers=auth(1), params=window)
+            assert summary.status_code == 200 and summary.json() == {
+                "successful": 1, "failed": 1, "successful_amount_mad": "99.00",
+            }
+            assert client.get(path + "/summary", params=window).status_code == 401
+            for actor, status in ((2, 404), (3, 403), (4, 403), (5, 403)):
+                assert client.get(path + "/summary", headers=auth(actor), params=window).status_code == status
+            assert client.get(path + "/summary", headers=auth(1), params={"start": window["start"], "end": window["start"]}).status_code == 422
+    finally:
+        app.dependency_overrides.pop(get_db, None)

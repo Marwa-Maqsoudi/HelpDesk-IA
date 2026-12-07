@@ -121,7 +121,16 @@
     "answer_rejected": "Draft rejected",
     "answer_validated": "Reply validated",
     "archived": "Ticket archived",
-    "unarchived": "Ticket restored"
+    "unarchived": "Ticket restored",
+    "subscription_activated": "Pro activated",
+    "subscription_renewed": "Pro renewed",
+    "subscription_expired": "Pro expired",
+    "subscription_canceled": "Cancellation scheduled",
+    "subscription_resumed": "Cancellation withdrawn",
+    "subscription_reminder": "Pro period ending soon",
+    "quota_threshold": "Resource quota alert",
+    "payment_success": "Simulated payment successful",
+    "payment_failed": "Simulated payment failed"
   },
   "bold": "Bold",
   "italic": "Italic",

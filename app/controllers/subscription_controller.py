@@ -1,7 +1,8 @@
+from datetime import date, datetime, time, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Query
-from sqlalchemy import case, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.controllers.user_controller import get_current_user
@@ -12,7 +13,7 @@ from app.models.subscription import Plan, SimulatedPayment, Subscription, Subscr
 from app.models.user import User
 from app.schemas.subscription import (
     ComplianceResponse, DocumentSelection, HistoryResponse, MemberSelection, PaymentRequest,
-    PaymentResponse, PlanResponse, SubscriptionResponse, UsageResponse,
+    PaymentResponse, PaymentSummary, PlanResponse, SubscriptionResponse, UsageResponse,
 )
 from app.services.subscription_service import SubscriptionService, now_utc, problem
 
@@ -47,6 +48,8 @@ def snapshot(service: SubscriptionService, actor_id: int) -> SubscriptionRespons
         starts_at=subscription.starts_at, ends_at=subscription.ends_at,
         cancel_at_end=subscription.cancel_at_end,
         membership_suspended=bool(member and service.projected_suspended(member, subscription)),
+        can_renew=bool(member and member.role == "owner" and not member.quota_suspended
+                       and service.can_renew(plan.code)),
     )
 
 
@@ -80,14 +83,46 @@ def subscription_history(organization_id: int, db: Database, actor: Actor,
     return results
 
 
+def payment_window(start: date | None, end: date | None):
+    if start is not None and end is not None and not 1 <= (end - start).days <= 366:
+        raise problem("invalid_payment_window", "Choisissez une période de 1 à 366 jours.", 422)
+    conditions = []
+    if start is not None:
+        conditions.append(SimulatedPayment.created_at >= datetime.combine(start, time.min, timezone.utc))
+    if end is not None:
+        conditions.append(SimulatedPayment.created_at < datetime.combine(end, time.min, timezone.utc))
+    return conditions
+
+
 @router.get(prefix + "/payments", response_model=list[PaymentResponse])
 def subscription_payments(organization_id: int, db: Database, actor: Actor, skip: Offset = 0, limit: Limit = 30,
-                          status: Literal["success", "failed"] | None = None):
+                          status: Literal["success", "failed"] | None = None,
+                          operation: Literal["upgrade", "renew"] | None = None,
+                          search: Annotated[str | None, Query(max_length=36)] = None,
+                          start: date | None = None, end: date | None = None):
     SubscriptionService(db, organization_id).access(actor.id, detailed=True, read_only=True)
-    query = select(SimulatedPayment).where(SimulatedPayment.organization_id == organization_id)
+    query = select(SimulatedPayment).where(SimulatedPayment.organization_id == organization_id, *payment_window(start, end))
     if status is not None:
         query = query.where(SimulatedPayment.status == status)
-    return db.scalars(query.order_by(SimulatedPayment.id.desc()).offset(skip).limit(limit)).all()
+    if operation is not None:
+        query = query.where(SimulatedPayment.operation == operation)
+    if search:
+        query = query.where(SimulatedPayment.reference.icontains(search, autoescape=True))
+    return db.scalars(query.order_by(SimulatedPayment.created_at.desc(), SimulatedPayment.id.desc()).offset(skip).limit(limit)).all()
+
+
+@router.get(prefix + "/payments/summary", response_model=PaymentSummary)
+def payment_summary(organization_id: int, db: Database, actor: Actor, start: date, end: date):
+    service = SubscriptionService(db, organization_id)
+    member = service.access(actor.id, owner=True, read_only=True)
+    service.require_projected_operational(member)
+    successful = SimulatedPayment.status == "success"
+    row = db.execute(select(
+        func.count().filter(successful),
+        func.count().filter(SimulatedPayment.status == "failed"),
+        func.coalesce(func.sum(SimulatedPayment.amount).filter(successful & (SimulatedPayment.currency == "MAD")), 0),
+    ).where(SimulatedPayment.organization_id == organization_id, *payment_window(start, end))).one()
+    return PaymentSummary(successful=row[0], failed=row[1], successful_amount_mad=row[2])
 
 
 def pay(organization_id: int, db: Session, actor_id: int,

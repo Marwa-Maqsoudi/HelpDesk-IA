@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { WorkspaceShell } from '@/components/common/WorkspaceShell'
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, Outlet } from 'react-router-dom'
-import { BarChart3, Bell, BookOpen, Building2, House, Settings, Sparkles, Ticket, Users } from 'lucide-react'
+import { BarChart3, Bell, BookOpen, Building2, CreditCard, Receipt, House, Sparkles, Ticket, Users } from 'lucide-react'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { QueryError } from '@/features/agent/shared'
 import type { Notices } from '@/features/agent/api'
@@ -13,7 +13,7 @@ import { orgKey, orgPath, request, type Context, type Subscription, type Org } f
 import './workspace.css'
 
 const nav = [['dashboard', House], ['tickets', Ticket], ['team', Users], ['knowledge', BookOpen],
-  ['ai-activity', Sparkles], ['analytics', BarChart3], ['profile', Building2], ['notifications', Bell], ['settings', Settings]] as const
+  ['ai-activity', Sparkles], ['analytics', BarChart3], ['subscription', CreditCard], ['payments', Receipt], ['profile', Building2], ['notifications', Bell]] as const
 
 export function OrganizationLayout() {
   const session = useAuthStore((s) => s.session)
@@ -65,7 +65,7 @@ function OrganizationShell({ scope }: { scope: Context }) {
     refetchInterval: 60_000,
   }).data?.unread_count
   const unread = (count ?? 0) + (personal ?? 0)
-  return <WorkspaceShell kind="organization" organization={scope.name} profile={profile} role={t(scope.role)} unread={unread} links={nav}>
+  return <WorkspaceShell kind="organization" organization={scope.name} profile={profile} role={t(scope.role)} unread={unread} links={scope.role === 'owner' ? nav : nav.filter(([route]) => route !== 'payments')}>
     <Outlet context={scope} />
   </WorkspaceShell>
 }

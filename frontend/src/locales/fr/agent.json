@@ -121,7 +121,16 @@
     "answer_rejected": "Brouillon rejeté",
     "answer_validated": "Réponse validée",
     "archived": "Ticket archivé",
-    "unarchived": "Ticket restauré"
+    "unarchived": "Ticket restauré",
+    "subscription_activated": "Pro activée",
+    "subscription_renewed": "Pro renouvelée",
+    "subscription_expired": "Pro expirée",
+    "subscription_canceled": "Annulation programmée",
+    "subscription_resumed": "Annulation retirée",
+    "subscription_reminder": "Échéance Pro proche",
+    "quota_threshold": "Alerte de quota",
+    "payment_success": "Paiement simulé réussi",
+    "payment_failed": "Paiement simulé échoué"
   },
   "bold": "Gras",
   "italic": "Italique",

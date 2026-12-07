@@ -12,11 +12,16 @@ export type MemberProfile = Member & { full_name: string; email: string; account
 export type Invitation = { id: number; email: string; role: 'admin' | 'member'; status: string; expires_at: string }
 export type Org = { name: string; email: string; organization_type: string; description: string; public_description: string | null; slug: string; logo_url: string | null; is_active: boolean }
 export type Usage = {
-  tickets: { limit: number; used: number; remaining: number; reset_at: string }
+  tickets: { limit: number; used: number; remaining: number; reset_at: string; over_limit: boolean }
   documents: Resource; admins: Resource; agents: Resource; required_actions: string[]
 }
-type Resource = { limit: number; operational: number; suspended: number }
-export type Subscription = { plan: { name: string; code: 'free' | 'pro'; price: string; currency: string; owners: number }; membership_suspended: boolean }
+type Resource = { limit: number; operational: number; suspended: number; over_limit: boolean }
+export type Subscription = {
+  plan: { name: string; code: 'free' | 'pro'; price: string; currency: string; owners: number;
+    tickets: number; documents: number; admins: number; agents: number; dashboard: string }
+  starts_at: string; ends_at: string | null; cancel_at_end: boolean; can_renew: boolean
+  status: 'active'; membership_suspended: boolean
+}
 export type Stats = {
   plan: 'free' | 'pro'; tickets: Counts; operational_tickets: Counts & { unassigned: number }; usage: Usage; operational_members: number
   documents: { total: number; suspended: number; operational_by_status: Record<string, number> }
@@ -35,12 +40,14 @@ export const useOrganization = () => useOutletContext<Context>()
 type Params = Record<string, string | number | boolean | undefined>
 
 export async function request<T>(scope: Pick<Context, 'org' | 'token'>, method: string, url: string, options: {
-  params?: Params; data?: unknown; signal?: AbortSignal; file?: boolean; onUploadProgress?: (progress?: number) => void
+  params?: Params; data?: unknown; signal?: AbortSignal; idempotencyKey?: string; file?: boolean; onUploadProgress?: (progress?: number) => void
 } = {}) {
   try {
     const signal = sessionSignal(options.signal ?? new AbortController().signal)
+    const credentials = bearer(scope.token, signal)
     return (await api.request<T>({
-      ...bearer(scope.token, signal), url, method, data: options.data,
+      ...credentials, url, method, data: options.data,
+      headers: { ...credentials.headers, ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}) },
       onUploadProgress: options.onUploadProgress && ((event) => options.onUploadProgress?.(event.progress)),
       params: { organization_id: scope.org, ...options.params }, responseType: options.file ? 'blob' : 'json',
     })).data

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { WorkspaceShell } from '@/components/common/WorkspaceShell'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, Bell, BookOpen, House, Settings, Ticket } from 'lucide-react'
+import { Activity, Bell, BookOpen, House, Ticket } from 'lucide-react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { getMembership } from '@/services/api/auth'
@@ -13,7 +13,7 @@ import './agent.css'
 
 const links = [
   ['dashboard', House], ['tickets', Ticket], ['knowledge', BookOpen],
-  ['activity', Activity], ['notifications', Bell], ['settings', Settings],
+  ['activity', Activity], ['notifications', Bell],
 ] as const
 
 export function AgentLayout() {

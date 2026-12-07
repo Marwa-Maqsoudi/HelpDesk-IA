@@ -219,5 +219,7 @@
     "classifying": "Classification",
     "retrieving": "Recherche",
     "generating": "Génération"
-  }
+  },
+  "subscription": "Abonnement",
+  "payments": "Paiements"
 }

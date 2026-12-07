@@ -43,6 +43,7 @@ class SubscriptionResponse(Output):
     cancel_at_end: bool
     status: Literal["active"] = "active"
     membership_suspended: bool = False
+    can_renew: bool = False
 
 
 class TicketUsage(Output):
@@ -90,6 +91,12 @@ class PaymentResponse(Output):
     @property
     def failure_code(self) -> str | None:
         return "simulated_payment_failed" if self.status == "failed" else None
+
+
+class PaymentSummary(Output):
+    successful: int
+    failed: int
+    successful_amount_mad: Decimal
 
 
 class HistoryResponse(Output):

@@ -232,11 +232,16 @@ function noticeStyle(kind: string) {
       return { Icon: Sparkles, tone: 'purple' }
     case 'ticket_confirmed':
     case 'payment_success':
+    case 'subscription_activated':
+    case 'subscription_renewed':
+    case 'subscription_resumed':
     case 'document_indexed':
     case 'invitation_accepted':
     case 'organization_request_approved':
       return { Icon: CircleCheck, tone: 'green' }
     case 'subscription_reminder':
+    case 'subscription_canceled':
+    case 'subscription_expired':
     case 'quota_threshold':
     case 'ticket_unassigned':
       return { Icon: TriangleAlert, tone: 'orange' }
