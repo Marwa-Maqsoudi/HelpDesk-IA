@@ -102,7 +102,7 @@ def get_all_tickets(
 
     query = (
         query
-        .order_by(Ticket.created_at.desc())
+        .order_by(Ticket.created_at.desc(), Ticket.id.desc())
         .offset(skip)
         .limit(limit)
     )
@@ -227,7 +227,7 @@ def get_deleted_tickets(
             Ticket.organization_id == organization_id,
             Ticket.is_deleted.is_(True)
         )
-        .order_by(Ticket.deleted_at.desc())
+        .order_by(Ticket.deleted_at.desc(), Ticket.id.desc())
         .offset(skip)
         .limit(limit)
     )

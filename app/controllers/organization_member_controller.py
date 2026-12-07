@@ -1,5 +1,5 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -8,6 +8,8 @@ from app.controllers.user_controller import get_current_user
 
 from app.schemas.organization_member import (
     OrganizationMemberCreate,
+    OrganizationMemberByEmail,
+    OrganizationMemberProfile,
     OrganizationMemberUpdate,
     OrganizationMemberResponse,
     OrganizationOwnershipTransfer,
@@ -91,6 +93,41 @@ def get_members(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(error),
         )
+
+
+@router.get("/profiles", response_model=list[OrganizationMemberProfile])
+def get_member_profiles(
+    organization_id: int,
+    response: Response,
+    db: Session = Depends(get_db),
+    actor: User = Depends(get_current_user),
+):
+    try:
+        response.headers["Cache-Control"] = "private, no-store"
+        return OrganizationMemberService.get_member_profiles(db, actor.id, organization_id)
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
+
+
+@router.post("/by-email", response_model=OrganizationMemberResponse, status_code=201)
+def add_member_by_email(
+    organization_id: int,
+    member_data: OrganizationMemberByEmail,
+    db: Session = Depends(get_db),
+    actor: User = Depends(get_current_user),
+):
+    try:
+        return OrganizationMemberService.add_member(
+            db, actor.id, organization_id, None, member_data.role, email=member_data.email,
+        )
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="Impossible d’ajouter ce compte.") from error
+    except HTTPException as error:
+        if error.status_code == 409:
+            raise HTTPException(status_code=400, detail="Impossible d’ajouter ce compte.") from error
+        raise
 
 
 # ---------------------------------------------------------

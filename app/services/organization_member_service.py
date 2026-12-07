@@ -4,7 +4,7 @@ from app.services.audit_service import record_audit
 from app.services.notification_service import notify_roles
 from app.services.subscription_service import SubscriptionService
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models.user import User
 from app.models.organization import Organization
@@ -28,8 +28,10 @@ class OrganizationMemberService:
         db: Session,
         current_user_id: int,
         organization_id: int,
-        user_id: int,
-        role: str = "member"
+        user_id: int | None,
+        role: str = "member",
+        *,
+        email: str | None = None
     ) -> OrganizationMember:
 
         try:
@@ -52,6 +54,29 @@ class OrganizationMemberService:
                     "Organisation introuvable ou inactive."
                 )
 
+            if email is not None:
+                membership = OrganizationMemberRepository.get_by_user_and_organization(
+                    db, current_user_id, organization_id
+                )
+                if not membership or not membership.is_active or membership.role not in ("owner", "admin"):
+                    raise PermissionError("Permission insuffisante pour ajouter un membre.")
+                if membership.role == "admin" and role != "member":
+                    raise PermissionError("Un Admin peut uniquement ajouter des membres.")
+                subscription = SubscriptionService(db, organization_id)
+                subscription.require_projected_operational(membership)
+                matches = db.scalars(
+                    select(User.id).where(
+                        func.lower(User.email) == email.strip().lower(),
+                        User.is_active.is_(True), User.is_platform_admin.is_(False),
+                    ).limit(2)
+                ).all()
+                if len(matches) != 1:
+                    raise ValueError("Impossible d’ajouter ce compte.")
+                user_id = matches[0]
+
+            if user_id is None:
+                raise ValueError("Utilisateur à ajouter introuvable ou inactif.")
+
             # 3. Verrouiller les comptes dans l'ordre croissant des IDs
             user_ids = sorted({current_user_id, user_id})
 
@@ -70,6 +95,12 @@ class OrganizationMemberService:
 
             if not current_user or not current_user.is_active:
                 raise ValueError("Utilisateur demandeur invalide.")
+
+            if email is not None and (
+                not new_user or not new_user.is_active or new_user.is_platform_admin
+                or new_user.email.strip().lower() != email.strip().lower()
+            ):
+                raise ValueError("Impossible d’ajouter ce compte.")
 
             if not new_user or not new_user.is_active:
                 raise ValueError(
@@ -199,6 +230,48 @@ class OrganizationMemberService:
                 db, organization_id
             )
             if member.is_active
+        ]
+
+    @staticmethod
+    def get_member_profiles(db: Session, current_user_id: int, organization_id: int):
+        actor_membership = OrganizationMemberRepository.get_by_user_and_organization(
+            db, current_user_id, organization_id
+        )
+        if not actor_membership or not actor_membership.is_active or actor_membership.role not in ("owner", "admin"):
+            raise PermissionError("Accès refusé.")
+
+        subscription = SubscriptionService(db, organization_id)
+        projection, plan, _ = subscription.project()
+        subscription.require_projected_operational(actor_membership, projection)
+        rows = db.execute(
+            select(OrganizationMember, User.full_name, User.email, User.is_active)
+            .join(User, User.id == OrganizationMember.user_id)
+            .where(OrganizationMember.organization_id == organization_id)
+            .order_by(OrganizationMember.id)
+        ).all()
+        available = {
+            role: sum(
+                member.role == role and member.is_active and account_active
+                and not subscription.projected_suspended(member, projection)
+                for member, _, _, account_active in rows
+            ) < limit and not getattr(projection, flag)
+            for role, limit, flag in (
+                ("admin", plan.admins, "admin_selection_required"),
+                ("member", plan.agents, "agent_selection_required"),
+            )
+        }
+        return [
+            {
+                "id": member.id, "user_id": member.user_id, "organization_id": member.organization_id,
+                "role": member.role, "joined_at": member.joined_at, "is_active": member.is_active,
+                "quota_suspended": member.is_active and subscription.projected_suspended(member, projection),
+                "full_name": full_name, "email": email, "account_active": account_active,
+                "can_reactivate": (
+                    not member.is_active and account_active and available.get(member.role, False)
+                    and (actor_membership.role == "owner" or member.role == "member")
+                ),
+            }
+            for member, full_name, email, account_active in rows
         ]
 
     # ---------------------------------------------------------

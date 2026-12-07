@@ -340,3 +340,25 @@
 @media (max-width: 640px) { .agent-filter-toolbar { grid-template-columns: repeat(2,minmax(0,1fr)); } .agent-filter-search { grid-column: 1/-1; } }
 @media (max-width: 400px) { .agent-pipeline { grid-template-columns: 1fr; } }
 .agent-chart { overflow: clip; }
+
+.workspace-pager {
+  padding: .6rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--card);
+}
+.workspace-pager .agent-actions { flex-wrap: wrap; }
+.workspace-pager [aria-current="page"] {
+  padding: .3rem .55rem;
+  border-radius: .4rem;
+  box-shadow: inset 0 -2px var(--brand-red);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--brand-blue) 14%, var(--card));
+  font-weight: 650;
+}
+.workspace-pager button:not(:disabled):hover {
+  border-color: var(--brand-blue);
+}
+@media (max-width: 480px) {
+  .workspace-pager > .agent-actions { width: 100%; }
+}

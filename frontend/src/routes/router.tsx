@@ -53,7 +53,6 @@ export const routes = [
         lazy: async () => ({ Component: (await import('@/features/auth/WorkspacePages')).RequireAuth }),
         children: [
           { path: '/select-organization', lazy: async () => ({ Component: (await import('@/features/auth/WorkspacePages')).SelectOrganization }) },
-          { path: '/organization', lazy: async () => { const { Workspace } = await import('@/features/auth/WorkspacePages'); return { Component: () => <Workspace area="organization" /> } } },
           { path: '/admin', lazy: async () => { const { Workspace } = await import('@/features/auth/WorkspacePages'); return { Component: () => <Workspace area="admin" /> } } },
         ],
       },
@@ -79,6 +78,28 @@ export const routes = [
         ],
       },
     ],
+  },
+  {
+    lazy: async () => ({ Component: (await import('@/features/auth/WorkspacePages')).RequireAuth }),
+    ErrorBoundary: NavigationErrorPage,
+    HydrateFallback: LoadingSpinner,
+    children: [{
+      path: '/organization',
+      lazy: async () => ({ Component: (await import('@/features/organization/Layout')).OrganizationLayout }),
+      children: [
+        { index: true, lazy: async () => ({ Component: (await import('@/features/organization/Analytics')).Dashboard }) },
+        { path: 'dashboard', lazy: async () => ({ Component: (await import('@/features/organization/Analytics')).Dashboard }) },
+        { path: 'tickets', lazy: async () => ({ Component: (await import('@/features/organization/Tickets')).Tickets }) },
+        { path: 'tickets/:ticketId', lazy: async () => ({ Component: (await import('@/features/organization/Tickets')).TicketDetail }) },
+        { path: 'team', lazy: async () => ({ Component: (await import('@/features/organization/Team')).Team }) },
+        { path: 'knowledge', lazy: async () => ({ Component: (await import('@/features/organization/Knowledge')).Knowledge }) },
+        { path: 'ai-activity', lazy: async () => ({ Component: (await import('@/features/organization/AIActivity')).AIActivity }) },
+        { path: 'analytics', lazy: async () => ({ Component: (await import('@/features/organization/Analytics')).Analytics }) },
+        { path: 'profile', lazy: async () => ({ Component: (await import('@/features/organization/Organization')).OrganizationProfile }) },
+        { path: 'notifications', lazy: async () => ({ Component: (await import('@/features/organization/Account')).OrganizationNotifications }) },
+        { path: 'settings', lazy: async () => ({ Component: (await import('@/features/organization/Account')).OrganizationSettings }) },
+      ],
+    }],
   },
   {
     path: '/support',

@@ -23,6 +23,9 @@ class TicketCounts(BaseModel):
 
 class RecentTicket(BaseModel):
     id: int
+    subject: str
+    assigned_to: int | None
+    updated_at: datetime
     status: TicketStatus
     urgency: str | None
     created_at: datetime

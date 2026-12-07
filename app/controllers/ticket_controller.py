@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.controllers.user_controller import get_current_user
+from app.models.ticket import Ticket
 from app.models.organization import Organization
 from app.models.organization_member import OrganizationMember
 from app.models.user import User
@@ -74,6 +75,8 @@ def require_active_membership(
     current_user: User,
     organization_id: int,
     allowed_roles: set[str] | None = None,
+    *,
+    read_only: bool = False,
 ) -> OrganizationMember:
     organization = db.get(Organization, organization_id)
     if organization is None:
@@ -97,7 +100,11 @@ def require_active_membership(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Une adhésion active à cette organisation est requise.",
         )
-    SubscriptionService(db, organization_id).require_operational(membership)
+    subscription = SubscriptionService(db, organization_id)
+    if read_only:
+        subscription.require_projected_operational(membership)
+    else:
+        subscription.require_operational(membership)
     if allowed_roles is not None and membership.role not in allowed_roles:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -195,6 +202,21 @@ def get_tickets(
         skip=skip,
         limit=limit
     )
+
+
+@router.get("/filter-categories", response_model=list[str])
+def get_ticket_filter_categories(
+    organization_id: int = Query(gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    require_active_membership(db, current_user, organization_id, {"owner", "admin"}, read_only=True)
+    return list(db.scalars(
+        select(Ticket.category).where(
+            Ticket.organization_id == organization_id, Ticket.is_deleted.is_(False),
+            Ticket.category.is_not(None), Ticket.category != "",
+        ).distinct().order_by(Ticket.category)
+    ))
 
 
 # ==========================================

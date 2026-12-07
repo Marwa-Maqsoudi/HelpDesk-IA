@@ -224,6 +224,7 @@
   "publishWarning": "The customer will be able to read this reply. The ticket will be resolved and the published reply will be immutable.",
   "confirmPublish": "Confirm publication",
   "reviews": "Review history",
+  "pageRange": "{{start}}–{{end}} of {{total}}",
   "pageNumber_one": "Page {{count}}",
   "pageNumber_other": "Page {{count}}",
   "similarity": "Retrieval similarity: {{score}}",

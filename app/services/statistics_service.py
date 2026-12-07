@@ -87,10 +87,11 @@ class StatisticsService:
             raise problem("export_requires_pro", "Les exports sont réservés au plan Pro.", 403)
         scope = (Ticket.organization_id == organization_id,)
         active = (*scope, Ticket.is_deleted.is_(False))
-        recent = self.db.execute(select(Ticket.id, Ticket.status, Ticket.urgency, Ticket.created_at)
+        recent = self.db.execute(select(Ticket.id, Ticket.status, Ticket.urgency, Ticket.created_at,
+                                             Ticket.subject, Ticket.assigned_to, Ticket.updated_at)
             .where(*active, *self.period(Ticket.created_at))
             .order_by(Ticket.created_at.desc(), Ticket.id.desc()).limit(limit))
-        recent_tickets = [dict(row._mapping, created_at=utc(row.created_at)) for row in recent]
+        recent_tickets = [dict(row._mapping, created_at=utc(row.created_at), updated_at=utc(row.updated_at)) for row in recent]
         members = self.db.scalar(select(func.count()).select_from(OrganizationMember).join(User).where(
             OrganizationMember.organization_id == organization_id, OrganizationMember.is_active.is_(True),
             OrganizationMember.quota_suspended.is_(False), User.is_active.is_(True),

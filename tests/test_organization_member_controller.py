@@ -746,3 +746,61 @@ def test_get_membership_without_active_requester_membership_returns_403(
     )
 
     assert response.status_code == 403
+
+def test_member_profiles_are_reserved_to_operational_tenant_managers(membership_routes_client):
+    client, requester_id, admin_id, outsider_id, organization_id, other_id = membership_routes_client
+    path = f"/organizations/{organization_id}/members/profiles"
+
+    assert client.get(path).status_code == 403
+
+    app.dependency_overrides[get_current_user] = lambda: User(id=admin_id, is_active=True)
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "private, no-store"
+    rows = {row["user_id"]: row for row in response.json()}
+    assert set(rows) == {requester_id, admin_id}
+    assert rows[requester_id]["full_name"] == "Membership Requester"
+    assert rows[requester_id]["email"] == "membership-requester@example.com"
+    assert set(rows[requester_id]) == {
+        "id", "user_id", "organization_id", "role", "joined_at", "quota_suspended",
+        "is_active", "full_name", "email", "account_active", "can_reactivate",
+    }
+    assert client.get(f"/organizations/{other_id}/members/profiles").status_code == 403
+
+    app.dependency_overrides[get_current_user] = lambda: User(id=outsider_id, is_active=True)
+    assert client.get(path).status_code == 403
+
+
+def test_exact_email_add_is_authorized_and_reuses_membership_rules(membership_routes_client):
+    client, requester_id, admin_id, outsider_id, organization_id, _ = membership_routes_client
+    path = f"/organizations/{organization_id}/members/by-email"
+    match = {"email": "ORGANIZATION-OUTSIDER@example.com"}
+
+    assert client.post(path, json=match).status_code == 403
+    app.dependency_overrides[get_current_user] = lambda: User(id=outsider_id, is_active=True)
+    assert client.post(path, json=match).status_code == 403
+
+    app.dependency_overrides[get_current_user] = lambda: User(id=admin_id, is_active=True)
+    assert client.post(path, json={**match, "role": "admin"}).status_code == 403
+    missing = client.post(path, json={"email": "unknown-member@example.com"})
+    full = client.post(path, json=match)
+    assert missing.status_code == full.status_code == 400
+    assert missing.json() == full.json()
+
+    members = f"/organizations/{organization_id}/members"
+    assert client.patch(f"{members}/{requester_id}/deactivate").status_code == 200
+    inactive = next(row for row in client.get(f"{members}/profiles").json() if row["user_id"] == requester_id)
+    assert inactive["is_active"] is False
+    assert inactive["account_active"] is True
+    assert inactive["quota_suspended"] is False
+    assert inactive["can_reactivate"] is True
+
+    added = client.post(path, json=match)
+    assert added.status_code == 201
+    assert added.json()["user_id"] == outsider_id
+    assert added.json()["role"] == "member"
+    inactive = next(row for row in client.get(f"{members}/profiles").json() if row["user_id"] == requester_id)
+    assert inactive["can_reactivate"] is False
+    duplicate = client.post(path, json=match)
+    assert duplicate.status_code == 400
+    assert duplicate.json() == missing.json()

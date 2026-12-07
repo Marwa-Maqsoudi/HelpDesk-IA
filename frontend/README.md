@@ -168,3 +168,9 @@ B3 raccorde la connexion, les demandes d’organisation et les invitations. La s
 B4 ouvre le portail public sur `/support`. Le suivi d’un ticket repose sur le lien reçu par e-mail et reste indépendant de la session B3. Après actualisation, rouvrez le lien de suivi. La souscription reste réservée à sa mission. Le [rapport B4](../docs/phase12/mission-b4-customer-support-portal.md) décrit les routes, les données publiques et la recette isolée.
 
 B5 ouvre l’espace Agent sur `/agent` après connexion et vérification de l’adhésion. La session B3 reste en mémoire. L’espace regroupe le tableau de bord, les tickets affectés, le Copilote, les connaissances, l’activité, les notifications et les paramètres. Le [rapport B5](../docs/phase12/mission-b5-agent-workspace-ai-copilot.md) décrit les contrats, la gestion de la version métier et la recette isolée.
+
+B6 ouvre l’espace organisation sur `/organization` pour les Owners et les Admins. Le [rapport B6](../docs/phase12/mission-b6-owner-admin-workspace.md) précise les permissions, les contrats, les limites Free/Pro et les résultats de la recette isolée.
+
+### Pagination des futurs espaces B7 à B9
+
+Limiter les tableaux métier et listes de notifications à dix entrées par page. Réutiliser le composant Pager avec Précédent et Suivant visibles, y compris lorsqu’une page unique désactive les deux commandes. Garder les curseurs ou l’offset du serveur. Pour les réponses sans total, afficher uniquement la page courante et le nombre de lignes. Utiliser des numéros directs et une plage sur un total connu. Repartir de la première page après un changement de filtre. Les aperçus du Dashboard gardent leurs limites actuelles.

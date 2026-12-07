@@ -3,7 +3,7 @@ import { StatCard } from '@/components/common/StatCard'
 import { ticketReference, useAgent, useDate, useRecordLabel } from './hooks'
 import { lazy, Suspense, useRef, useState, useSyncExternalStore } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -129,7 +129,7 @@ export function Activity() {
   </Panel></>
 }
 
-export function Notifications() {
+export function Notifications({ ticketBase = '/agent/tickets', cacheScope }: { ticketBase?: string; cacheScope?: readonly unknown[] }) {
   const { t, i18n } = useTranslation('agent')
   const scope = useAgent()
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' })
@@ -139,7 +139,7 @@ export function Notifications() {
   const [unread, setUnread] = useState(false)
   const [audience, setAudience] = useState<'organization' | 'personal'>('organization')
   const cursor = cursors.at(-1)
-  const key = [...agentKey(scope), 'notices']
+  const key = [...(cacheScope ?? agentKey(scope)), 'notices']
   const audienceParams = { scope: audience, organization_id: audience === 'organization' ? scope.org : undefined }
   const list = useQuery({
     queryKey: [...key, audience, cursor, unread],
@@ -148,7 +148,7 @@ export function Notifications() {
     }),
   })
   const noticesCopy = { ticket_assigned: t('noticeAssigned'), ticket_reassigned: t('noticeReassigned'), ai_proposal_available: t('noticeDraft'), ai_processing_failed: t('noticeFailure') }
-  const subjects = useTicketSubjects((list.data?.items ?? []).flatMap((item) => item.ticket_id ? [item.ticket_id] : []))
+  const subjects = useTicketSubjects((list.data?.items ?? []).flatMap((item) => item.ticket_id ? [item.ticket_id] : []), cacheScope)
   const mark = useMutation({
     gcTime: 0,
     mutationFn: (id: number | null) => id === null
@@ -202,7 +202,7 @@ export function Notifications() {
             <div className="agent-inbox-copy">
               <h3>{record(notice.kind)}{!notice.read_at && <span className="agent-unread-dot" aria-label={t('unreadLabel')} />}</h3>
               {description && <p>{description}</p>}
-              {subject !== undefined && notice.ticket_id !== null && <Link className="agent-inbox-ticket" to={`/agent/tickets/${notice.ticket_id}`}>
+              {subject !== undefined && notice.ticket_id !== null && <Link className="agent-inbox-ticket" to={`${ticketBase}/${notice.ticket_id}`}>
                 <span className="agent-reference">{ticketReference(notice.ticket_id)}</span><span>{subject}</span>
               </Link>}
             </div>
@@ -257,7 +257,7 @@ function watchSettingsLayout(onChange: () => void) {
   return () => media.removeEventListener('change', onChange)
 }
 
-export function Settings() {
+export function Settings({ roleName, horizontal = false }: { roleName?: string; horizontal?: boolean }) {
   const { t } = useTranslation('agent')
   const scope = useAgent()
   const profile = useAuthStore((s) => s.session?.profile)
@@ -275,20 +275,21 @@ export function Settings() {
       }
     },
   })
+  const { key } = useLocation()
   const initials = profile?.full_name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
   return <section className="agent-account agent-settings">
     <header className="agent-account-heading"><h1>{t('settings')}</h1><p>{t('settingsIntro')}</p></header>
-    <Tabs className="agent-settings-layout" defaultValue="profile" orientation={narrow ? 'horizontal' : 'vertical'}>
+    <Tabs key={key} className={horizontal ? 'org-settings-layout' : 'agent-settings-layout'} defaultValue="profile" orientation={horizontal || narrow ? 'horizontal' : 'vertical'}>
       <TabsList className="agent-settings-nav" aria-label={t('settings')}>
         <TabsTrigger value="profile"><UserRound />{t('profile')}</TabsTrigger>
         <TabsTrigger value="preferences"><SlidersHorizontal />{t('preferences')}</TabsTrigger>
         <TabsTrigger value="security"><ShieldCheck />{t('security')}</TabsTrigger>
       </TabsList>
-      <TabsContent className="agent-settings-content" value="profile">
+      <TabsContent id="my-profile" className="agent-settings-content" value="profile">
         <Panel title={t('personalInformation')} icon={<UserRound />}>
           <div className="agent-settings-identity">
             <span className="agent-avatar" aria-hidden="true">{initials}</span>
-            <div><strong>{profile?.full_name}</strong><p>{organization} · {t('role')}</p></div>
+            <div><strong>{profile?.full_name}</strong><p>{organization} · {roleName ?? t('role')}</p></div>
           </div>
           <form className="agent-settings-form" key={profile?.full_name} onSubmit={(event) => {
             event.preventDefault()
@@ -377,11 +378,11 @@ function PasswordField({ label, name, autoComplete, description, invalid }: {
   </div>
 }
 
-function useTicketSubjects(ids: number[]) {
+function useTicketSubjects(ids: number[], cacheScope?: readonly unknown[]) {
   const scope = useAgent()
   const unique = [...new Set(ids)]
   const results = useQueries({ queries: unique.map((id) => ({
-    queryKey: [...agentKey(scope), 'ticket', id],
+    queryKey: [...(cacheScope ?? agentKey(scope)), 'ticket', id],
     queryFn: ({ signal }: { signal: AbortSignal }) => agentRequest<Ticket>(scope, 'GET', '/tickets/' + id, { signal }),
   })) })
   return new Map(unique.flatMap((id, index) => results[index].isSuccess ? [[id, results[index].data.subject]] : []))
