@@ -1,3 +1,4 @@
+import { WorkspaceSkeleton } from '@/components/common/WorkspaceSkeleton'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -5,7 +6,6 @@ import { ArrowRight, BookOpen, CalendarDays, Check, CircleAlert, CreditCard, Lay
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { Empty, Pager, Panel, QueryError } from '@/features/agent/shared'
 import { orgPath, useRead, useWrite, type Subscription, type Usage } from '@/features/organization/api'
 import { api } from '@/services/api/client'
@@ -33,7 +33,7 @@ export function SubscriptionPage() {
     return () => window.clearInterval(timer)
   }, [endsAt, refetch])
   if (subscription.error) return <QueryError error={subscription.error} retry={subscription.refetch} />
-  if (!subscription.data) return <LoadingSpinner />
+  if (!subscription.data) return <WorkspaceSkeleton kind="details" />
   const current = subscription.data
   const pro = plans.data?.find((plan) => plan.code === 'pro')
   const remaining = current.ends_at ? Math.max(0, Math.ceil((Date.parse(current.ends_at) - now) / 86_400_000)) : null
@@ -59,7 +59,7 @@ export function SubscriptionPage() {
     {remaining !== null && remaining <= 3 && <div className="billing-alert" role="status"><CircleAlert />{t('expiring', { date: date(current.ends_at) })}</div>}
     {current.cancel_at_end && <p className="billing-caption">{t('cancelScheduled', { date: date(current.ends_at) })}</p>}
     <section><h2 className="billing-section-title">{t('resourceUsage')}</h2>
-      {usage.error ? <QueryError error={usage.error} retry={usage.refetch} /> : usage.data ? <UsageCards usage={usage.data} /> : <LoadingSpinner />}
+      {usage.error ? <QueryError error={usage.error} retry={usage.refetch} /> : usage.data ? <UsageCards usage={usage.data} /> : <WorkspaceSkeleton kind="cards" />}
     </section>
     {owner && usage.data && (usage.data.required_actions.length > 0 || usage.data.admins.suspended + usage.data.agents.suspended + usage.data.documents.suspended > 0) && <CompliancePanel />}
     <section><h2 className="billing-section-title">{t('compare')}</h2>
@@ -71,7 +71,7 @@ export function SubscriptionPage() {
           <ul>{(['tickets', 'documents', 'owners', 'admins', 'agents'] as const).map((key) => <li key={key}><Check size={16} />{t(key)} <strong>{new Intl.NumberFormat().format(plan[key])}</strong></li>)}
             <li><Check size={16} />{t(plan.dashboard === 'advanced' ? 'advanced' : 'essential')}</li></ul>
         </article>)}
-      </div> : <LoadingSpinner />}
+      </div> : <WorkspaceSkeleton kind="cards" />}
     </section>
     {owner && <><History /><Button asChild variant="outline"><Link to="/organization/notifications">{t('notifications')}<ArrowRight /></Link></Button></>}
   </div>
@@ -120,11 +120,10 @@ function History() {
   const query = useRead<Event[]>(orgPath(scope.org) + '/subscription/history', { skip: (page - 1) * 10, limit: 11 })
   const rows = query.data?.slice(0, 10) ?? []
   return <Panel title={t('history')}>
-    {query.error ? <QueryError error={query.error} retry={query.refetch} /> : query.isPending ? <LoadingSpinner /> : rows.length
+    {query.error ? <QueryError error={query.error} retry={query.refetch} /> : query.isPending ? <WorkspaceSkeleton kind="table" /> : rows.length
       ? <ul className="billing-history">{rows.map((row) => <li key={row.id}><CalendarDays aria-hidden="true" size={17} />
         <span>{t(`event.${row.event}`)}</span><time dateTime={row.occurred_at}>{date(row.occurred_at)}</time></li>)}</ul> : <Empty />}
     <Pager page={page} count={rows.length} previous={page > 1 ? () => setPage(page - 1) : undefined}
       next={(query.data?.length ?? 0) > 10 ? () => setPage(page + 1) : undefined} />
   </Panel>
 }
-

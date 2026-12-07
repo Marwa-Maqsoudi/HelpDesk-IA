@@ -1,3 +1,4 @@
+import { feedback, feedbackError } from '@/features/notifications/feedback'
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -23,7 +24,13 @@ export function Checkout({ operation, plan }: { operation: Operation; plan: Plan
     mutationFn: (attempt: { key: string; outcome: Outcome }) => request<Payment>(scope, 'POST', base + '/' + selectedOperation, {
       data: { result: attempt.outcome }, idempotencyKey: attempt.key,
     }),
-    onSettled: async () => { busy.current = false; await client.invalidateQueries({ queryKey: orgKey(scope) }) },
+    onSuccess: (result) => feedback(result.status === 'success' ? 'paymentSuccess' : 'paymentFailed'),
+    onError: (error: Error) => feedbackError(error),
+    onSettled: async () => {
+      busy.current = false
+      await Promise.all([client.invalidateQueries({ queryKey: orgKey(scope) }),
+        client.invalidateQueries({ queryKey: ['private', 'inbox', scope.user] })])
+    },
   })
   const status = mutation.error instanceof ApiError ? mutation.error.status : undefined
   const refused = status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429

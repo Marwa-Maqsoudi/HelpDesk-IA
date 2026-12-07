@@ -1,3 +1,5 @@
+import { WorkspaceSkeleton } from '@/components/common/WorkspaceSkeleton'
+import { feedback, feedbackError } from '@/features/notifications/feedback'
 import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, CircleCheck, CircleX, FileCode2, FileText, LoaderCircle, Search, Upload } from 'lucide-react'
@@ -41,7 +43,8 @@ export function Knowledge() {
       data.append('file', selected)
       return request(scope, 'POST', path + '/documents', { data, onUploadProgress: setProgress })
     },
-    onSuccess: () => { setFile(undefined); void client.invalidateQueries({ queryKey: orgKey(scope) }) },
+    onError: (error: Error) => feedbackError(error),
+    onSuccess: () => { feedback('document'); setFile(undefined); void client.invalidateQueries({ queryKey: orgKey(scope) }) },
   })
   function selectFile(selected?: File) {
     upload.reset()
@@ -95,7 +98,7 @@ export function Knowledge() {
     <Panel title={t('documents')} action={<label>{t('status')} <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
       <option value="">{t('all')}</option>{['pending', 'processing', 'ready', 'failed'].map((value) => <option key={value} value={value}>{record(value)}</option>)}
     </select></label>}>
-      {list.error && <QueryError error={list.error} retry={list.refetch} />}{list.isPending && <LoadingSpinner />}
+      {list.error && <QueryError error={list.error} retry={list.refetch} />}{list.isPending && <WorkspaceSkeleton kind="table" />}
       {list.data && docs.length === 0 && <Empty />}
       {docs.length > 0 && <Table className="org-data-table org-compact-table"><TableHeader><TableRow>
         {(['file', 'fileSize', 'status', 'updated', 'actions'] as const).map((key) => <TableHead key={key} scope="col">{t(key)}</TableHead>)}

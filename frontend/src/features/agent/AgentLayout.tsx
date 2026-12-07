@@ -7,7 +7,7 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { getMembership } from '@/services/api/auth'
 import { ApiError } from '@/services/api/errors'
 import { expireIfCurrent, sessionSignal, useAuthStore } from '@/stores/authStore'
-import { agentKey, agentRequest, type Notices, type Scope } from './api'
+import { agentKey, type Scope } from './api'
 import { QueryError } from './shared'
 import './agent.css'
 
@@ -50,18 +50,7 @@ function AuthorizedWorkspace({ scope, name, profile }: { scope: Scope; name: str
 
 function DashboardLayout({ scope, organization, profile }: { scope: Scope; organization: string; profile: string }) {
   const { t } = useTranslation('agent')
-  const organizationUnread = useQuery({
-    queryKey: [...agentKey(scope), 'notices', 'count'],
-    queryFn: ({ signal }) => agentRequest<Notices>(scope, 'GET', '/notifications', { signal, params: { scope: 'organization', limit: 1 } }),
-    refetchInterval: 60_000,
-  }).data?.unread_count
-  const personalUnread = useQuery({
-    queryKey: [...agentKey(scope), 'notices', 'personal-count'],
-    queryFn: ({ signal }) => agentRequest<Notices>(scope, 'GET', '/notifications', { signal, params: { scope: 'personal', organization_id: undefined, limit: 1 } }),
-    refetchInterval: 60_000,
-  }).data?.unread_count
-  const unread = (organizationUnread ?? 0) + (personalUnread ?? 0)
-  return <WorkspaceShell kind="agent" organization={organization} profile={profile} role={t('role')} unread={unread} links={links}>
+  return <WorkspaceShell kind="agent" organization={organization} profile={profile} role={t('role')} inbox={scope} links={links}>
     <Outlet context={scope} />
   </WorkspaceShell>
 }

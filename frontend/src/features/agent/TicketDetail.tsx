@@ -1,3 +1,5 @@
+import { WorkspaceSkeleton } from '@/components/common/WorkspaceSkeleton'
+import { feedback, feedbackError } from '@/features/notifications/feedback'
 import { Activity, FileText, Sparkles } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Source } from './Source'
@@ -79,12 +81,15 @@ function Detail({ id }: { id: number }) {
     mutationFn: ({ url, data, method, version }: { url: string; data?: unknown; method: 'POST' | 'PUT' | 'PATCH'; version: number }) =>
       agentRequest(scope, method, path + url, { data, params: { expected_version: version } }),
     onSuccess: async (_, { url }) => {
+      feedback(['/classify', '/processing/retry', '/answers/generate'].includes(url) ? 'aiQueued'
+        : url.endsWith('/publish') ? 'published' : 'saved')
+      void client.invalidateQueries({ queryKey: ['private', 'inbox', scope.user] })
       if (url === '/answers/manual') { setManual(null); setManualKey((value) => value + 1); setManualVersion(undefined) }
       if (['/classify', '/processing/retry', '/answers/generate'].includes(url)) setPollStart(Date.now())
       retrieval.reset()
       await client.invalidateQueries({ queryKey: agentKey(scope) })
     },
-    onError: async () => { await client.invalidateQueries({ queryKey: key }) },
+    onError: async (error) => { feedbackError(error); await client.invalidateQueries({ queryKey: key }) },
   })
   const trackManual = useCallback((value: boolean) => {
     setDirty(value)
@@ -97,7 +102,7 @@ function Detail({ id }: { id: number }) {
     }
   }, [client, scope, id, processingState])
   if (ticket.isError) return <QueryError error={ticket.error} retry={ticket.refetch} />
-  if (!ticket.data) return <LoadingSpinner />
+  if (!ticket.data) return <WorkspaceSkeleton kind="details" />
   const current = ticket.data
   const act: Action = (url, data, method = 'POST') => mutation.mutate({ url, data, method, version: current.business_version })
   const working = mutation.isPending
@@ -298,7 +303,8 @@ function PipelineProgress({ job, classified, hasSources }: { job: Processing; cl
   const record = useRecordLabel()
   const stages = ['classifying', 'retrieving', 'generating'] as const
   const stage = stages.findIndex((value) => value === job.stage)
-  return <ol className="agent-pipeline" aria-label={t('copilot')}>{stages.map((step, index) => {
+  return <><p className="agent-pipeline-status" role="status">{record(job.state)}</p>
+    <ol className="agent-pipeline" aria-label={t('copilot')}>{stages.map((step, index) => {
     const done = index === 0 ? classified : index === 1 ? hasSources || (job.state === 'completed' && job.stage === 'retrieving') : false
     const state = job.state === 'skipped' ? 'skipped'
       : stage === index ? job.state === 'completed' && job.result === 'abstained' ? 'abstained'
@@ -306,5 +312,5 @@ function PipelineProgress({ job, classified, hasSources }: { job: Processing; cl
       : done ? 'completed' : stage !== -1 && index > stage && job.state !== 'completed' ? 'pending' : 'unknown'
     return <li key={step} data-state={state}><span>{index + 1}</span><div><strong>{record(step)}</strong>
       <small>{state === 'unknown' ? t('pipelineUnknown') : record(state)}</small></div></li>
-  })}</ol>
+  })}</ol></>
 }

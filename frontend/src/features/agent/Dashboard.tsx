@@ -1,3 +1,4 @@
+import { WorkspaceSkeleton } from '@/components/common/WorkspaceSkeleton'
 import { HeroStaticFallback } from '@/features/landing/components/HeroStaticFallback'
 import { useAgent, priorities, statuses } from './hooks'
 import { useState } from 'react'
@@ -6,7 +7,6 @@ import { Activity, CalendarDays, CheckCircle2, Clock, Layers3, LoaderCircle, Pie
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { StatCard } from '@/components/common/StatCard'
 import { TicketTable } from './TicketTable'
 import { PriorityBadge } from '@/components/common/PriorityBadge'
@@ -47,7 +47,7 @@ export function Dashboard() {
         {[7, 30, 90].map((value) => <option value={value} key={value}>{t('days', { count: value })}</option>)}
       </select></label>
     </header>
-    {stats.isError ? <QueryError error={stats.error} retry={stats.refetch} /> : !counts ? <LoadingSpinner /> : <>
+    {stats.isError ? <QueryError error={stats.error} retry={stats.refetch} /> : !counts ? <WorkspaceSkeleton kind="dashboard" /> : <>
       <p>{t('dashboardScope')}</p><div className="agent-metrics">
         <StatCard label={t('assigned')} value={counts.total} icon={<TicketIcon />} />
         <StatCard label={labels('status.pending')} value={counts.by_status.pending ?? 0} icon={<Clock />} />
@@ -84,7 +84,7 @@ export function Dashboard() {
       </div>
     </>}
     <Panel title={t('recent')} icon={<TicketIcon />} action={<Link className="agent-link" to="/agent/tickets">{t('allTickets')} →</Link>}>
-      {recent.isError ? <QueryError error={recent.error} retry={recent.refetch} /> : recent.data ? <TicketTable tickets={recent.data} /> : <LoadingSpinner />}
+      {recent.isError ? <QueryError error={recent.error} retry={recent.refetch} /> : recent.data ? <TicketTable tickets={recent.data} /> : <WorkspaceSkeleton kind="table" />}
     </Panel>
   </>
 }

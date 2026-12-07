@@ -43,7 +43,7 @@ def html_email(subject, body):
                     pass
                 else:
                     text = (
-                        f'<a style="display:inline-block;background:#164579;color:#fff;padding:12px 18px;'
+                        f'<a style="display:inline-block;background:#2563EB;color:#fff;padding:12px 18px;'
                         f'border-radius:6px;text-decoration:none" rel="noreferrer noopener" href="{escape(value, quote=True)}">{label}</a>'
                     )
         content.append(f'<p style="margin:0 0 18px;line-height:1.6;overflow-wrap:anywhere">{text}</p>')
@@ -53,8 +53,9 @@ def html_email(subject, body):
         '<meta name="viewport" content="width=device-width,initial-scale=1"></head>'
         '<body style="margin:0;background:#f1f5fa;color:#18334d;font-family:Arial,sans-serif">'
         '<div style="padding:18px"><div style="max-width:580px;margin:auto;background:white;border-radius:10px;'
-        'border-top:5px solid #b83148;padding:clamp(16px,5vw,30px)">'
-        '<p style="color:#164579;font-size:14px;font-weight:bold">HELPDESK IA</p>'
+        'border-top:5px solid #FF1744;padding:clamp(16px,5vw,30px)">'
+        '<img src="cid:helpdesk-brand" alt="HelpDesk IA" width="165" height="38" '
+        'style="display:block;max-width:100%;height:auto;color:#2563EB;font-weight:bold">'
         f'<h1 style="font-size:23px;line-height:1.25">{escape(subject)}</h1>{"".join(content)}'
         f'<p style="border-top:1px solid #dae3ed;padding-top:15px;color:#496178;font-size:13px">{footer}</p>'
         '</div></div></body></html>'

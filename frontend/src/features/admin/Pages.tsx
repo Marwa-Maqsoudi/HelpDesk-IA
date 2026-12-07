@@ -1,15 +1,16 @@
+import { WorkspaceSkeleton } from '@/components/common/WorkspaceSkeleton'
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useDeferredValue, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Activity, BarChart3, CreditCard, ArrowLeft, ArrowRight, Bell, Bot, Building2, CalendarDays, Check, CheckCircle2, CircleAlert, ClipboardList, Clock, Cpu, Database, Download, Eye, HardDrive, Layers, ListTodo, Mail, Network, Server, Shield, Tags, Ticket, Users, Wallet, Wrench, X } from 'lucide-react'
+import { Activity, BarChart3, CreditCard, ArrowLeft, ArrowRight, Bell, Bot, Building2, CalendarDays, Check, CheckCircle2, CircleAlert, Clock, Cpu, Database, Download, Eye, HardDrive, Layers, ListTodo, Mail, Network, Server, Shield, Tags, Ticket, Users, Wallet, Wrench, X } from 'lucide-react'
+import { NotificationCenter } from '@/features/notifications/NotificationCenter'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Tooltip as Hint, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Empty, Pager, Panel, QueryError } from '@/features/agent/shared'
 import { Settings } from '@/features/agent/WorkspacePages'
@@ -183,7 +184,7 @@ function Collection({ endpoint, columns, filters = [], cursor = false, params }:
       </label>)}
       <div className="org-actions"><Button type="submit">{t('apply')}</Button><Button type="reset" variant="ghost" onClick={() => { setFormKey((key) => key + 1); setFilter({}); setPages([undefined]) }}>{t('reset')}</Button></div>
     </form>}
-    {query.isPending ? <LoadingSpinner /> : query.error ? <QueryError error={query.error} retry={query.refetch} /> : <Grid rows={rows} columns={columns} />}
+    {query.isPending ? <WorkspaceSkeleton kind="table" /> : query.error ? <QueryError error={query.error} retry={query.refetch} /> : <Grid rows={rows} columns={columns} />}
     <Pager page={page} count={rows.length} previous={page > 1 ? () => setPages(pages.slice(0, -1)) : undefined}
       next={next ? () => setPages([...pages, nextCursor]) : undefined} />
   </div>
@@ -511,60 +512,6 @@ function MonitoringPage() {
   </>
 }
 
-function Notices() {
-  const { t, label, i18n } = useLabels()
-  const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' })
-  const scope = usePlatform()
-  const client = useQueryClient()
-  const [unread, setUnread] = useState(false)
-  const [pages, setPages] = useState<(number | undefined)[]>([undefined])
-  const params = { scope: 'platform', unread: unread || undefined, cursor: pages.at(-1), limit: pageSize }
-  const query = usePlatformRead<Cursor<Row> & { unread_count: number }>('/notifications', params)
-  const mark = useMutation({ gcTime: 0,
-    mutationFn: (id: number | null) => platformRequest(scope, id === null ? '/notifications/read-all' : '/notifications/' + id + '/read',
-      id === null ? { scope: 'platform' } : undefined, { method: id === null ? 'POST' : 'PATCH' }),
-    onSuccess: async () => { if (unread) setPages([undefined]); await client.invalidateQueries({ queryKey: platformKey(scope) }) },
-  })
-  const groups = new Map<string, Row[]>()
-  for (const row of query.data?.items ?? []) {
-    const day = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(new Date(scalar(row.created_at)))
-    groups.set(day, [...(groups.get(day) ?? []), row])
-  }
-  return <><Head title="notifications"><Button disabled={!query.data?.unread_count || mark.isPending} onClick={() => mark.mutate(null)}>{t('markAll')}</Button></Head>
-    {query.data && <p aria-live="polite">{t('unread')}: {query.data.unread_count}</p>}
-    <div className="org-actions">{[false, true].map((value) => <Button key={String(value)} variant={unread === value ? 'primary' : 'outline'}
-      aria-pressed={unread === value} onClick={() => { setUnread(value); setPages([undefined]) }}>{t(value ? 'unread' : 'all')}</Button>)}</div>
-    {mark.error && <QueryError error={mark.error} />}
-    {query.error ? <QueryError error={query.error} retry={query.refetch} /> : query.isPending ? <LoadingSpinner /> : query.data.items.length === 0 ? <Empty />
-      : <TooltipProvider delayDuration={250}>{[...groups].map(([day, rows]) => <section key={day} className="agent-inbox-group platform-notice-group"><h2>{day}</h2>
-        <ul>{rows.map((row) => {
-          const kind = scalar(row.kind)
-          const data = object(row.data)
-          const monitoring = kind.startsWith('monitoring_incident_')
-          const organization = typeof data.organization_id === 'number' ? data.organization_id : undefined
-          const Icon = monitoring ? kind.endsWith('_resolved') ? CheckCircle2 : CircleAlert : kind.includes('request') ? ClipboardList : Building2
-          return <li key={row.id} data-kind={kind} className="agent-inbox-card platform-notice" data-unread={!row.read_at}>
-            <span className="agent-inbox-icon" data-tone={kind.endsWith('_resolved') || kind.endsWith('_approved') ? 'green'
-              : kind.endsWith('_opened') || kind.endsWith('_rejected') || kind.endsWith('_deactivated') ? 'red' : 'blue'}><Icon size={18} aria-hidden="true" /></span>
-            <div className="agent-inbox-copy"><h3>{!row.read_at && <span className="platform-unread-dot" aria-label={t('unread')} role="img" />}
-              {t('notice.' + kind, { defaultValue: t('notice.default') })}</h3>
-              <p>{monitoring ? label('services.' + scalar(data.component)) : t('noticeDetails.' + kind, { defaultValue: t('noticeDetails.default') })}</p>
-              {monitoring && <Link to="/admin/system-health">{t('system-health')}<ArrowRight size={14} aria-hidden="true" /></Link>}
-              {organization && !monitoring && <Link to={'/admin/organizations/' + organization}>{t('organization_id')}<ArrowRight size={14} aria-hidden="true" /></Link>}
-              {kind.includes('request') && !organization && <Link to="/admin/requests">{t('requests')}<ArrowRight size={14} aria-hidden="true" /></Link>}
-            </div>
-            <div className="agent-inbox-meta"><time dateTime={scalar(row.created_at)}>{time.format(new Date(scalar(row.created_at)))}</time>
-              {!row.read_at && <Hint><TooltipTrigger asChild><Button className="agent-icon-button" variant="ghost" aria-label={t('markRead')}
-                disabled={mark.isPending} onClick={() => mark.mutate(row.id)}><Check aria-hidden="true" /></Button></TooltipTrigger>
-                <TooltipContent>{t('markRead')}</TooltipContent></Hint>}
-            </div>
-          </li>
-        })}</ul></section>)}</TooltipProvider>}
-    <Pager page={pages.length} count={query.data?.items.length ?? 0} previous={pages.length > 1 ? () => setPages(pages.slice(0, -1)) : undefined}
-      next={query.data?.next_cursor != null ? () => setPages([...pages, Number(query.data?.next_cursor)]) : undefined} />
-  </>
-}
-
 const metricStyles = {
   organizations: [Building2, 'blue'], activeUsers: [Users, 'green'], pendingRequests: [Clock, 'gold'],
   periodTickets: [Ticket, 'red'], proSubscriptions: [CreditCard, 'purple'], freeSubscriptions: [Layers, 'blue'],
@@ -662,7 +609,7 @@ export function AdminDashboard() {
   return <><Head title="dashboard"><Period days={days} setDays={setDays} /></Head>
     {stats.error ? <QueryError error={stats.error} retry={stats.refetch} /> : stats.data ? <>
       <Indicators stats={stats.data} /><div className="org-grid org-equal-panels"><Trends stats={stats.data} /><PlanMix counts={stats.data.plans} /></div>
-    </> : <LoadingSpinner />}
+    </> : <WorkspaceSkeleton kind="dashboard" />}
     <HealthSummary preview />
     <div className="org-grid org-equal-panels">
       <Panel title={t('requests')} action={<ViewAll path="requests" />}>
@@ -733,7 +680,7 @@ export function AdminPage() {
     case 'dashboard': return <AdminDashboard />
     case 'analytics': return <Analytics />
     case 'system-health': return <MonitoringPage />
-    case 'notifications': return <Notices />
+    case 'notifications': return <NotificationCenter base="/admin" />
     case 'settings': return <Settings platform horizontal roleName={t('platformRole')} />
     case 'requests': case 'organizations': case 'users': case 'subscriptions': case 'transactions': case 'audit-logs':
       return <Listings key={kind} kind={kind} />

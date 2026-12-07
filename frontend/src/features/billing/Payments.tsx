@@ -1,3 +1,4 @@
+import { WorkspaceSkeleton } from '@/components/common/WorkspaceSkeleton'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Link, Navigate } from 'react-router-dom'
@@ -7,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { Empty, Pager, Panel, QueryError } from '@/features/agent/shared'
 import { Metric } from '@/features/organization/Metric'
 import { download, orgPath, request, useRead, utcWindow, type Org } from '@/features/organization/api'
@@ -45,7 +45,7 @@ function Payments() {
       <Metric label={t('successfulAmount')} value={money(summary.data.successful_amount_mad)} icon={Wallet} tone="blue" />
       <Metric label={t('successfulCount')} value={summary.data.successful} icon={Check} tone="green" />
       <Metric label={t('failedCount')} value={summary.data.failed} icon={CircleAlert} tone="red" />
-    </div> : <LoadingSpinner />}
+    </div> : <WorkspaceSkeleton kind="cards" />}
     <Panel title={t('paymentHistory')}>
       <form key={resetKey} className="billing-filters" onSubmit={(event) => {
         event.preventDefault()
@@ -73,7 +73,7 @@ function Payments() {
         }}>{t('reset')}</Button></div>
       </form>
       {invalid && <p role="alert" className="billing-limit">{t('invalidPeriod')}</p>}
-      {listing.error ? <QueryError error={listing.error} retry={listing.refetch} /> : listing.isPending ? <LoadingSpinner /> : rows.length
+      {listing.error ? <QueryError error={listing.error} retry={listing.refetch} /> : listing.isPending ? <WorkspaceSkeleton kind="table" /> : rows.length
         ? <PaymentTable rows={rows} /> : <Empty />}
       <Pager page={page} count={rows.length} previous={page > 1 ? () => setPage(page - 1) : undefined}
         next={(listing.data?.length ?? 0) > pageSize ? () => setPage(page + 1) : undefined} />

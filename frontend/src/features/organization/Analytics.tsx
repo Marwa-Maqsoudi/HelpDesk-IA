@@ -1,3 +1,4 @@
+import { WorkspaceSkeleton } from '@/components/common/WorkspaceSkeleton'
 import { ProfileIdentity } from '@/components/common/ProfileIdentity'
 import { lazy, Suspense, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
@@ -6,7 +7,6 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { Empty, Pager, Panel, QueryError } from '@/features/agent/shared'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -85,7 +85,7 @@ function AnalyticsView({ overview = false }: { overview?: boolean }) {
       <Button type="submit">{t('apply')}</Button>
       {customError && <p role="alert">{t('invalidPeriod')}</p>}
     </form>}
-    {stats.isPending && <LoadingSpinner />}{stats.error && <QueryError error={stats.error} retry={stats.refetch} />}
+    {stats.isPending && <WorkspaceSkeleton kind="dashboard" />}{stats.error && <QueryError error={stats.error} retry={stats.refetch} />}
     {result && <>
       <div className="org-metrics">
         <Metric label={t('operational')} value={result.operational_tickets.total} icon={TicketIcon} tone="blue" />
@@ -94,7 +94,7 @@ function AnalyticsView({ overview = false }: { overview?: boolean }) {
         <Metric label={t('teamMembers')} value={result.operational_members} icon={Users} tone="green" />
       </div>
       {overview ? <>
-        <Suspense fallback={<LoadingSpinner />}><DashboardCharts stats={result} /></Suspense>
+        <Suspense fallback={<WorkspaceSkeleton kind="chart" />}><DashboardCharts stats={result} /></Suspense>
         {profiles.error && <QueryError error={profiles.error} retry={profiles.refetch} />}
         {advanced && <Workload stats={result} dashboard />}
         <QuotaCards usage={result.usage} />
@@ -129,11 +129,11 @@ function AnalyticsView({ overview = false }: { overview?: boolean }) {
                 ? t('unavailableMetric') : t('durationMinutes', { count: Math.round(advanced.resolution.average_seconds / 60) })} />
               <Metric tone="purple" icon={Timer} label={t('resolutionSamples')} value={advanced.resolution.samples} />
             </div>
-            <Suspense fallback={<LoadingSpinner />}><DashboardCharts stats={result} view="timeline" /></Suspense>
+            <Suspense fallback={<WorkspaceSkeleton kind="chart" />}><DashboardCharts stats={result} view="timeline" /></Suspense>
           </> : <p>{t('proOnly')}</p>}
         </TabsContent>
         <TabsContent key={period.start + period.end} value="tickets" className="org-grid org-report-grid">
-          <Suspense fallback={<LoadingSpinner />}><DashboardCharts stats={result} view="status" /></Suspense>
+          <Suspense fallback={<WorkspaceSkeleton kind="chart" />}><DashboardCharts stats={result} view="status" /></Suspense>
           {advanced && <>
             <Breakdown title={t('category')} rows={Object.entries(advanced.by_category).map(([key, n]) => [t(`categories.${key}`, { defaultValue: key }), n])} />
             <Breakdown title={t('language')} rows={Object.entries(advanced.by_language).map(([key, n]) =>
@@ -143,7 +143,7 @@ function AnalyticsView({ overview = false }: { overview?: boolean }) {
           </>}
         </TabsContent>
         <TabsContent value="team">{advanced ? <Workload key={period.start + period.end} stats={result} /> : <p>{t('proOnly')}</p>}</TabsContent>
-        <TabsContent value="ai">{advanced ? <Suspense fallback={<LoadingSpinner />}><DashboardCharts stats={result} view="decisions" /></Suspense>
+        <TabsContent value="ai">{advanced ? <Suspense fallback={<WorkspaceSkeleton kind="chart" />}><DashboardCharts stats={result} view="decisions" /></Suspense>
           : <p>{t('proOnly')}</p>}</TabsContent>
       </Tabs>}
     </>}

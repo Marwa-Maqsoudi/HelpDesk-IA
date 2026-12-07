@@ -5,11 +5,10 @@ import { Navigate, Outlet } from 'react-router-dom'
 import { BarChart3, Bell, BookOpen, Building2, CreditCard, Receipt, House, Sparkles, Ticket, Users } from 'lucide-react'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { QueryError } from '@/features/agent/shared'
-import type { Notices } from '@/features/agent/api'
 import { getMembership } from '@/services/api/auth'
 import { ApiError } from '@/services/api/errors'
 import { expireIfCurrent, sessionSignal, useAuthStore } from '@/stores/authStore'
-import { orgKey, orgPath, request, type Context, type Subscription, type Org } from './api'
+import { orgPath, request, type Context, type Subscription, type Org } from './api'
 import './workspace.css'
 
 const nav = [['dashboard', House], ['tickets', Ticket], ['team', Users], ['knowledge', BookOpen],
@@ -54,18 +53,7 @@ function OrganizationGuard({ scope }: { scope: Context }) {
 function OrganizationShell({ scope }: { scope: Context }) {
   const { t } = useTranslation('organization')
   const profile = useAuthStore((s) => s.session?.profile.full_name)
-  const count = useQuery({
-    queryKey: [...orgKey(scope), 'notices', 'organization-count'],
-    queryFn: ({ signal }) => request<Notices>(scope, 'GET', '/notifications', { signal, params: { scope: 'organization', limit: 1 } }),
-    refetchInterval: 60_000,
-  }).data?.unread_count
-  const personal = useQuery({
-    queryKey: [...orgKey(scope), 'notices', 'personal-count'],
-    queryFn: ({ signal }) => request<Notices>(scope, 'GET', '/notifications', { signal, params: { organization_id: undefined, scope: 'personal', limit: 1 } }),
-    refetchInterval: 60_000,
-  }).data?.unread_count
-  const unread = (count ?? 0) + (personal ?? 0)
-  return <WorkspaceShell kind="organization" organization={scope.name} profile={profile} role={t(scope.role)} unread={unread} links={scope.role === 'owner' ? nav : nav.filter(([route]) => route !== 'payments')}>
+  return <WorkspaceShell kind="organization" organization={scope.name} profile={profile} role={t(scope.role)} inbox={scope} links={scope.role === 'owner' ? nav : nav.filter(([route]) => route !== 'payments')}>
     <Outlet context={scope} />
   </WorkspaceShell>
 }

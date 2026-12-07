@@ -1,3 +1,5 @@
+import enFeedback from './en/feedback.json' with { type: 'json' }
+import frFeedback from './fr/feedback.json' with { type: 'json' }
 import enBilling from './en/billing.json' with { type: 'json' }
 import frBilling from './fr/billing.json' with { type: 'json' }
 import enPlatform from './en/platform.json' with { type: 'json' }
@@ -26,6 +28,6 @@ import frDesignSystem from './fr/design-system.json' with { type: 'json' }
 import frLanding from './fr/landing.json' with { type: 'json' }
 
 export const resources = {
-  en: { billing: enBilling, platform: enPlatform, organization: enOrganization, agent: enAgent, support: enSupport, auth: enAuth, common: enCommon, theme: enTheme, tickets: enTickets, validation: enValidation, errors: enErrors, 'design-system': enDesignSystem, landing: enLanding },
-  fr: { billing: frBilling, platform: frPlatform, organization: frOrganization, agent: frAgent, support: frSupport, auth: frAuth, common: frCommon, theme: frTheme, tickets: frTickets, validation: frValidation, errors: frErrors, 'design-system': frDesignSystem, landing: frLanding },
+  en: { feedback: enFeedback, billing: enBilling, platform: enPlatform, organization: enOrganization, agent: enAgent, support: enSupport, auth: enAuth, common: enCommon, theme: enTheme, tickets: enTickets, validation: enValidation, errors: enErrors, 'design-system': enDesignSystem, landing: enLanding },
+  fr: { feedback: frFeedback, billing: frBilling, platform: frPlatform, organization: frOrganization, agent: frAgent, support: frSupport, auth: frAuth, common: frCommon, theme: frTheme, tickets: frTickets, validation: frValidation, errors: frErrors, 'design-system': frDesignSystem, landing: frLanding },
 } as const

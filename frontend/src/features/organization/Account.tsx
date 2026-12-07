@@ -1,10 +1,10 @@
+import { NotificationCenter } from '@/features/notifications/NotificationCenter'
 import { useTranslation } from 'react-i18next'
-import { Notifications, Settings } from '@/features/agent/WorkspacePages'
-import { orgKey, useOrganization } from './api'
+import { Settings } from '@/features/agent/WorkspacePages'
+import { useOrganization } from './api'
 
 export function OrganizationNotifications() {
-  const scope = useOrganization()
-  return <Notifications ticketBase="/organization/tickets" cacheScope={orgKey(scope)} />
+  return <NotificationCenter base="/organization" />
 }
 
 export function OrganizationSettings() {

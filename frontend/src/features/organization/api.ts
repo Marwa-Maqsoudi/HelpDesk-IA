@@ -1,3 +1,4 @@
+import { feedback, feedbackError } from '@/features/notifications/feedback'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { api } from '@/services/api/client'
@@ -84,7 +85,15 @@ export function useWrite() {
     gcTime: 0,
     mutationFn: (action: { url: string; method?: string; data?: unknown; version?: number; params?: Params }) =>
       request(scope, action.method ?? 'POST', action.url, { data: action.data, params: { ...action.params, expected_version: action.version } }),
-    onSettled: () => client.invalidateQueries({ queryKey: orgKey(scope) }),
+    onSuccess: (_, { url }) => {
+      feedback(url.endsWith('/assign') ? 'assignment' : url.includes('/invitations') ? 'invitation'
+        : url.endsWith('-selection') ? 'quota' : url.includes('/subscription/') ? 'subscription' : 'saved')
+    },
+    onError: (error: Error) => feedbackError(error),
+    onSettled: () => Promise.all([
+      client.invalidateQueries({ queryKey: orgKey(scope) }),
+      client.invalidateQueries({ queryKey: ['private', 'inbox', scope.user] }),
+    ]),
   })
 }
 

@@ -8,18 +8,23 @@ import { ApiError } from '@/services/api/errors'
 
 export function QueryError({ error, retry }: { error: unknown; retry?: () => void }) {
   const { t } = useTranslation('agent')
+  const { t: feedback } = useTranslation('feedback')
   const status = error instanceof ApiError ? error.status : undefined
   const code = error instanceof ApiError ? error.code : undefined
   const key = code === 'answer_sources_changed' ? 'conflictSources'
     : code === 'answer_stale' ? 'conflictAnswer'
     : status === 403 ? 'forbidden' : status === 404 ? 'missing' : status === 409 ? 'conflict'
     : status === 422 ? 'validationError' : status === 429 ? 'rateLimit' : 'error'
-  return <ErrorState title={t('problem')} description={t(key)} onRetry={status === 403 || status === 404 ? undefined : retry} />
+  const kind = error instanceof ApiError ? error.kind : undefined
+  const connection = kind === 'network' || kind === 'timeout'
+  return <ErrorState title={connection ? feedback('networkTitle') : status === 401 ? feedback('sessionTitle') : t('problem')}
+    description={connection ? feedback('networkError') : t(key)}
+    onRetry={status !== undefined && status >= 400 && status < 500 && status !== 429 ? undefined : retry} />
 }
 
-export function Empty() {
+export function Empty({ title }: { title?: string } = {}) {
   const { t } = useTranslation('agent')
-  return <EmptyState title={t('empty')} description={t('emptyDescription')} />
+  return <EmptyState title={title ?? t('empty')} description={t('emptyDescription')} />
 }
 
 export function Panel({ title, children, icon, action }: { title: ReactNode; children: ReactNode; icon?: ReactNode; action?: ReactNode }) {

@@ -51,3 +51,17 @@ def test_mailpit_loopback_delivers_once_per_flow(portal, monkeypatch):
     assert {address["Address"] for entry in received for address in entry["To"]} == {
         invitation_email, confirmation_email,
     }
+    for entry in received:
+        with opener.open(f"http://127.0.0.1:18025/api/v1/message/{entry['ID']}/raw", timeout=5) as response:
+            from email import policy
+            from email.parser import BytesParser
+
+            message = BytesParser(policy=policy.default).parse(response)
+        html = message.get_body(preferencelist=("html",)).get_content()
+        plain = message.get_body(preferencelist=("plain",)).get_content()
+        assert 'src="cid:helpdesk-brand"' in html and "#2563EB" in html and "#FF1744" in html
+        logo = next(part for part in message.walk() if part.get("Content-ID") == "<helpdesk-brand>")
+        assert logo.get_content_type() == "image/png" and logo.get_payload(decode=True).startswith(b"\x89PNG")
+        link = "/accept-invitation?token=" if entry["Subject"] == "Invitation HelpDesk IA" else "/support/confirm#token="
+        assert link in html and link in plain
+        assert ('lang="fr"' if "invitation" in link else 'lang="en"') in html

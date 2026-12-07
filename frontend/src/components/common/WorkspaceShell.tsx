@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Bell, Building2, ChevronDown, LogOut, Menu, PanelLeft, Settings, UserRound, X, type LucideIcon } from 'lucide-react'
+import { Building2, ChevronDown, LogOut, Menu, PanelLeft, Settings, UserRound, X, type LucideIcon } from 'lucide-react'
 import { Link, NavLink, useMatch } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ProfileIdentity } from '@/components/common/ProfileIdentity'
@@ -11,6 +11,9 @@ import { Dialog } from 'radix-ui'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAuthStore } from '@/stores/authStore'
+import { InboxProvider } from '@/features/notifications/InboxProvider'
+import { InboxBell } from '@/features/notifications/NotificationCenter'
+import { useInbox, type InboxScope } from '@/features/notifications/inbox'
 import './workspace-shell.css'
 
 const preferenceKey = 'helpdesk-ia.workspace.sidebar-collapsed'
@@ -20,12 +23,18 @@ type Props = {
   organization: string
   profile?: string
   role: string
-  unread: number
+  inbox: InboxScope
   links: ReadonlyArray<readonly [string, LucideIcon]>
   children: ReactNode
 }
 
-export function WorkspaceShell({ kind, organization, profile = '', role, unread, links, children }: Props) {
+export function WorkspaceShell({ inbox, ...props }: Props) {
+  return <InboxProvider key={inbox.user + ':' + inbox.org} scope={inbox}><WorkspaceFrame {...props} /></InboxProvider>
+}
+
+function WorkspaceFrame({ kind, organization, profile = '', role, links, children }: Omit<Props, 'inbox'>) {
+  const { count } = useInbox()
+  const unread = count ?? 0
   const { t } = useTranslation(kind === 'admin' ? 'platform' : kind)
   const { t: common } = useTranslation('common')
   const { t: shared } = useTranslation('organization')
@@ -97,7 +106,7 @@ export function WorkspaceShell({ kind, organization, profile = '', role, unread,
       {canSwitch ? <Link to="/select-organization" className="workspace-tenant" title={organization}>{tenant}</Link>
         : <span className="workspace-tenant" title={organization}>{tenant}</span>}
       <div className="workspace-tools">
-        <Link to={base + '/notifications'} aria-label={unread ? t('notifications') + ' · ' + unread : t('notifications')}><Bell size={19} />{unread > 0 && <b className="workspace-count">{unread > 99 ? '99+' : unread}</b>}</Link>
+        <InboxBell base={base} />
         <ThemeSelector compact /><LanguageSelector compact />
       </div>
     </header>

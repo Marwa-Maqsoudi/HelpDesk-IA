@@ -1,8 +1,10 @@
-import { Activity as ActivityIcon, Bell, BookOpen, Check, CheckCheck, CircleAlert, CircleCheck, ChevronRight, Clock, Eye, EyeOff, FileText, Globe2, LockKeyhole, Mail, Monitor, Moon, Palette, Search, ShieldCheck, SlidersHorizontal, Sun, Sparkles, Ticket as TicketIcon, TriangleAlert, UserRound } from 'lucide-react'
+import { Activity as ActivityIcon, BookOpen, CircleCheck, ChevronRight, Clock, Eye, EyeOff, FileText, Globe2, LockKeyhole, Mail, Monitor, Moon, Palette, Search, ShieldCheck, SlidersHorizontal, Sparkles, Sun, UserRound } from 'lucide-react'
+import { FeedbackPreferences } from '@/features/notifications/FeedbackPreferences'
+import { NotificationCenter } from '@/features/notifications/NotificationCenter'
 import { StatCard } from '@/components/common/StatCard'
 import { ticketReference, useAgent, useDate, useRecordLabel } from './hooks'
 import { lazy, Suspense, useRef, useState, useSyncExternalStore } from 'react'
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -12,10 +14,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useThemeStore } from '@/stores/themeStore'
 import { resolveLanguage, setLanguage } from '@/locales/i18n'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import './agent-account.css'
 import { useAuthStore } from '@/stores/authStore'
-import { agentKey, agentRequest, type Document, type Notices, type Retrieval, type Statistics, type Ticket } from './api'
+import { agentKey, agentRequest, type Document, type Retrieval, type Statistics, type Ticket } from './api'
 import { Empty, Pager, Panel, QueryError, TimelineMark } from './shared'
 import { Source } from './Source'
 
@@ -129,130 +130,8 @@ export function Activity() {
   </Panel></>
 }
 
-export function Notifications({ ticketBase = '/agent/tickets', cacheScope }: { ticketBase?: string; cacheScope?: readonly unknown[] }) {
-  const { t, i18n } = useTranslation('agent')
-  const scope = useAgent()
-  const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' })
-  const record = useRecordLabel()
-  const client = useQueryClient()
-  const [cursors, setCursors] = useState<(number | undefined)[]>([undefined])
-  const [unread, setUnread] = useState(false)
-  const [audience, setAudience] = useState<'organization' | 'personal'>('organization')
-  const cursor = cursors.at(-1)
-  const key = [...(cacheScope ?? agentKey(scope)), 'notices']
-  const audienceParams = { scope: audience, organization_id: audience === 'organization' ? scope.org : undefined }
-  const list = useQuery({
-    queryKey: [...key, audience, cursor, unread],
-    queryFn: ({ signal }) => agentRequest<Notices>(scope, 'GET', '/notifications', {
-      signal, params: { ...audienceParams, cursor, unread: unread || undefined, limit: 10 },
-    }),
-  })
-  const noticesCopy = { ticket_assigned: t('noticeAssigned'), ticket_reassigned: t('noticeReassigned'), ai_proposal_available: t('noticeDraft'), ai_processing_failed: t('noticeFailure') }
-  const subjects = useTicketSubjects((list.data?.items ?? []).flatMap((item) => item.ticket_id ? [item.ticket_id] : []), cacheScope)
-  const mark = useMutation({
-    gcTime: 0,
-    mutationFn: (id: number | null) => id === null
-      ? agentRequest(scope, 'POST', '/notifications/read-all', { params: audienceParams })
-      : agentRequest(scope, 'PATCH', `/notifications/${id}/read`),
-    onSuccess: async () => {
-      if (unread) setCursors([undefined])
-      await client.invalidateQueries({ queryKey: key })
-    },
-  })
-  const unreadCount = list.data?.unread_count
-  const groups = new Map<string, NonNullable<typeof list.data>['items']>()
-  for (const notice of list.data?.items ?? []) {
-    const group = noticeDay(notice.created_at, i18n.language, t('today'), t('yesterday'))
-    const items = groups.get(group) ?? []
-    items.push(notice)
-    groups.set(group, items)
-  }
-
-  return <section className="agent-account agent-inbox">
-    <header className="agent-heading agent-account-heading">
-      <div><h1>{t('notifications')}</h1><p>{t('notificationIntro')}</p></div>
-      <div className="agent-actions">
-        {unreadCount !== undefined && <span className="agent-inbox-count" aria-live="polite">{t('unreadCount', { count: unreadCount })}</span>}
-        <Button variant="outline" disabled={mark.isPending || !unreadCount} onClick={() => mark.mutate(null)}><CheckCheck />{t('readAll')}</Button>
-      </div>
-    </header>
-    <div className="agent-inbox-toolbar">
-      <div className="agent-segment" role="group" aria-label={t('notificationScope')}>
-        {(['organization', 'personal'] as const).map((value) => <Button key={value} variant="ghost"
-          aria-pressed={audience === value} onClick={() => { setAudience(value); setCursors([undefined]) }}>{t(value)}</Button>)}
-      </div>
-      <div className="agent-segment" role="group" aria-label={t('notificationFilter')}>
-        <Button variant="ghost" aria-pressed={!unread} onClick={() => { setUnread(false); setCursors([undefined]) }}>{t('allNotifications')}</Button>
-        <Button variant="ghost" aria-pressed={unread} onClick={() => { setUnread(true); setCursors([undefined]) }}>
-          {t('unreadLabel')}{unreadCount !== undefined && <span className="agent-inbox-count">{unreadCount}</span>}
-        </Button>
-      </div>
-    </div>
-    {mark.error && <QueryError error={mark.error} />}{list.error && <QueryError error={list.error} retry={list.refetch} />}
-    {list.isPending && <LoadingSpinner />}{list.data?.items.length === 0 && <Empty />}
-    <TooltipProvider delayDuration={250}>
-      {[...groups].map(([group, items]) => <section className="agent-inbox-group" key={group}>
-        <h2>{group}</h2>
-        <ul>{items.map((notice) => {
-          const { Icon, tone } = noticeStyle(notice.kind)
-          const description = noticesCopy[notice.kind as keyof typeof noticesCopy]
-          const subject = notice.ticket_id === null ? undefined : subjects.get(notice.ticket_id)
-          return <li className="agent-inbox-card" key={notice.id} data-unread={!notice.read_at}>
-            <span className="agent-inbox-icon" data-tone={tone}><Icon size={18} aria-hidden="true" /></span>
-            <div className="agent-inbox-copy">
-              <h3>{record(notice.kind)}{!notice.read_at && <span className="agent-unread-dot" aria-label={t('unreadLabel')} />}</h3>
-              {description && <p>{description}</p>}
-              {subject !== undefined && notice.ticket_id !== null && <Link className="agent-inbox-ticket" to={`${ticketBase}/${notice.ticket_id}`}>
-                <span className="agent-reference">{ticketReference(notice.ticket_id)}</span><span>{subject}</span>
-              </Link>}
-            </div>
-            <div className="agent-inbox-meta">
-              <time dateTime={notice.created_at}>{time.format(new Date(notice.created_at))}</time>
-              {!notice.read_at && <Tooltip>
-                <TooltipTrigger asChild><Button className="agent-icon-button" variant="ghost" aria-label={t('markRead')}
-                  disabled={mark.isPending} onClick={() => mark.mutate(notice.id)}><Check /></Button></TooltipTrigger>
-                <TooltipContent>{t('markRead')}</TooltipContent>
-              </Tooltip>}
-            </div>
-          </li>
-        })}</ul>
-      </section>)}
-    </TooltipProvider>
-    <Pager page={cursors.length} count={list.data?.items.length ?? 0} previous={cursors.length > 1 ? () => setCursors(cursors.slice(0, -1)) : undefined}
-      next={list.data?.next_cursor != null ? () => setCursors([...cursors, list.data?.next_cursor ?? undefined]) : undefined} />
-  </section>
-}
-
-function noticeStyle(kind: string) {
-  switch (kind) {
-    case 'ticket_assigned':
-    case 'ticket_reassigned':
-      return { Icon: TicketIcon, tone: 'blue' }
-    case 'ai_proposal_available':
-      return { Icon: Sparkles, tone: 'purple' }
-    case 'ticket_confirmed':
-    case 'payment_success':
-    case 'subscription_activated':
-    case 'subscription_renewed':
-    case 'subscription_resumed':
-    case 'document_indexed':
-    case 'invitation_accepted':
-    case 'organization_request_approved':
-      return { Icon: CircleCheck, tone: 'green' }
-    case 'subscription_reminder':
-    case 'subscription_canceled':
-    case 'subscription_expired':
-    case 'quota_threshold':
-    case 'ticket_unassigned':
-      return { Icon: TriangleAlert, tone: 'orange' }
-    case 'payment_failed':
-    case 'document_index_failed':
-    case 'ai_processing_failed':
-    case 'organization_request_rejected':
-      return { Icon: CircleAlert, tone: 'red' }
-    default:
-      return { Icon: Bell, tone: 'neutral' }
-  }
+export function Notifications() {
+  return <NotificationCenter base="/agent" />
 }
 
 const narrowSettings = '(max-width: 640px)'
@@ -311,6 +190,7 @@ export function Settings({ roleName, horizontal = false, platform = false }: { r
         </Panel>
       </TabsContent>
       <TabsContent className="agent-settings-content" value="preferences">
+        <FeedbackPreferences />
         <Panel title={t('appearance')} icon={<Palette />}><ThemeCards /></Panel>
         <Panel title={t('language')} icon={<Globe2 />}><LanguageCards /></Panel>
       </TabsContent>
@@ -391,16 +271,6 @@ function useTicketSubjects(ids: number[], cacheScope?: readonly unknown[]) {
     queryFn: ({ signal }: { signal: AbortSignal }) => agentRequest<Ticket>(scope, 'GET', '/tickets/' + id, { signal }),
   })) })
   return new Map(unique.flatMap((id, index) => results[index].isSuccess ? [[id, results[index].data.subject]] : []))
-}
-
-function noticeDay(value: string, locale: string, todayLabel: string, yesterdayLabel: string) {
-  const today = new Date()
-  const previous = new Date(today)
-  previous.setDate(previous.getDate() - 1)
-  const date = new Date(value)
-  if (date.toDateString() === today.toDateString()) return todayLabel
-  if (date.toDateString() === previous.toDateString()) return yesterdayLabel
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(date)
 }
 
 function ThemeCards() {
