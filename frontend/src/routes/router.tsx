@@ -53,7 +53,6 @@ export const routes = [
         lazy: async () => ({ Component: (await import('@/features/auth/WorkspacePages')).RequireAuth }),
         children: [
           { path: '/select-organization', lazy: async () => ({ Component: (await import('@/features/auth/WorkspacePages')).SelectOrganization }) },
-          { path: '/admin', lazy: async () => { const { Workspace } = await import('@/features/auth/WorkspacePages'); return { Component: () => <Workspace area="admin" /> } } },
         ],
       },
     ],
@@ -63,6 +62,17 @@ export const routes = [
     ErrorBoundary: NavigationErrorPage,
     HydrateFallback: LoadingSpinner,
     children: [
+      {
+        path: '/admin',
+        lazy: async () => ({ Component: (await import('@/features/admin/Layout')).AdminLayout }),
+        children: [
+          { index: true, lazy: async () => ({ Component: (await import('@/features/admin/Pages')).AdminDashboard }) },
+          ...['dashboard', 'requests', 'organizations', 'organizations/:id', 'users', 'users/:id', 'subscriptions',
+            'transactions', 'analytics', 'system-health', 'audit-logs', 'notifications', 'settings'].map((path) => ({
+              path, lazy: async () => ({ Component: (await import('@/features/admin/Pages')).AdminPage }),
+            })),
+        ],
+      },
       {
         path: '/agent',
         lazy: async () => ({ Component: (await import('@/features/agent/AgentLayout')).AgentLayout }),

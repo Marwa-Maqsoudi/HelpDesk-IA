@@ -1,3 +1,5 @@
+import enPlatform from './en/platform.json' with { type: 'json' }
+import frPlatform from './fr/platform.json' with { type: 'json' }
 import enOrganization from './en/organization.json' with { type: 'json' }
 import frOrganization from './fr/organization.json' with { type: 'json' }
 import enAgent from './en/agent.json' with { type: 'json' }
@@ -22,6 +24,6 @@ import frDesignSystem from './fr/design-system.json' with { type: 'json' }
 import frLanding from './fr/landing.json' with { type: 'json' }
 
 export const resources = {
-  en: { organization: enOrganization, agent: enAgent, support: enSupport, auth: enAuth, common: enCommon, theme: enTheme, tickets: enTickets, validation: enValidation, errors: enErrors, 'design-system': enDesignSystem, landing: enLanding },
-  fr: { organization: frOrganization, agent: frAgent, support: frSupport, auth: frAuth, common: frCommon, theme: frTheme, tickets: frTickets, validation: frValidation, errors: frErrors, 'design-system': frDesignSystem, landing: frLanding },
+  en: { platform: enPlatform, organization: enOrganization, agent: enAgent, support: enSupport, auth: enAuth, common: enCommon, theme: enTheme, tickets: enTickets, validation: enValidation, errors: enErrors, 'design-system': enDesignSystem, landing: enLanding },
+  fr: { platform: frPlatform, organization: frOrganization, agent: frAgent, support: frSupport, auth: frAuth, common: frCommon, theme: frTheme, tickets: frTickets, validation: frValidation, errors: frErrors, 'design-system': frDesignSystem, landing: frLanding },
 } as const

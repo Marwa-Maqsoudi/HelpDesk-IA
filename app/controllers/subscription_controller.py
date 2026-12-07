@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.controllers.user_controller import get_current_user
 from app.database import get_db
+from app.models.organization import Organization
+from app.schemas.administration import OrganizationIdentity
 from app.models.subscription import Plan, SimulatedPayment, Subscription, SubscriptionHistory
 from app.models.user import User
 from app.schemas.subscription import (
@@ -169,18 +171,35 @@ def document_selection(organization_id: int, payload: DocumentSelection, db: Dat
     return result
 
 
-@router.get("/admin/subscriptions", response_model=list[SubscriptionResponse])
+class PlatformSubscription(SubscriptionResponse):
+    organization: OrganizationIdentity
+    billing_status: Literal["active", "expired", "cancel_at_end"]
+
+
+@router.get("/admin/subscriptions", response_model=list[PlatformSubscription])
 def admin_list(db: Database, actor: Actor, skip: Offset = 0, limit: Limit = 30,
-               plan: Literal["free", "pro"] | None = None):
+               plan: Literal["free", "pro"] | None = None, search: Annotated[str | None, Query(max_length=150)] = None,
+               status: Literal["active", "expired", "cancel_at_end"] | None = None):
     if not actor.is_platform_admin:
         raise problem("forbidden", "Accès refusé.", 403)
-    query = select(Subscription.organization_id)
+    now = now_utc()
+    expired = (Subscription.plan_code == "pro") & (Subscription.ends_at <= now)
+    scheduled = (Subscription.plan_code == "pro") & (Subscription.ends_at > now) & Subscription.cancel_at_end.is_(True)
+    state = case((expired, "expired"), (scheduled, "cancel_at_end"), else_="active")
+    query = select(Organization.id, Organization.name, Organization.logo_url, state.label("status")).join(
+        Subscription, Subscription.organization_id == Organization.id
+    )
     if plan is not None:
-        effective_plan = case((Subscription.ends_at <= now_utc(), "free"), else_=Subscription.plan_code)
-        query = query.where(effective_plan == plan)
-    ids = list(db.scalars(query.order_by(Subscription.organization_id).offset(skip).limit(limit)))
-    results = [snapshot(SubscriptionService(db, oid), actor.id) for oid in ids]
-    return results
+        query = query.where(case((expired, "free"), else_=Subscription.plan_code) == plan)
+    if search:
+        query = query.where(Organization.name.icontains(search, autoescape=True))
+    if status:
+        query = query.where(state == status)
+    rows = db.execute(query.order_by(Organization.id).offset(skip).limit(limit)).all()
+    return [PlatformSubscription(
+        **snapshot(SubscriptionService(db, row.id), actor.id).model_dump(),
+        organization=OrganizationIdentity(id=row.id, name=row.name, logo_url=row.logo_url), billing_status=row.status,
+    ) for row in rows]
 
 
 @router.get("/admin/subscriptions/{organization_id}", response_model=SubscriptionResponse)

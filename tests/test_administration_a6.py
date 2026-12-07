@@ -381,3 +381,87 @@ def test_rq_probe_empty_queues_are_available_with_fresh_worker(monkeypatch):
     for key in ("rq_knowledge", "rq_ticket_ai"):
         assert result[key]["state"] == "available"
         assert result[key]["counts"] == {"workers": 1, "queued": 0, "oldest_seconds": 0}
+
+
+def test_b7_platform_directories_and_pagination(portal):
+    client, sessions = portal
+    seed_admin(sessions)
+    with sessions.begin() as db:
+        for index in range(24):
+            db.add(Organization(name=f"B7 directory {index}", slug=f"b7-directory-{index}",
+                                email=f"b7-{index}@example.org", organization_type="Test",
+                                description="Administrative fixture", is_active=index % 2 == 0))
+    paths = ("/admin/requests", "/admin/organizations", "/admin/users",
+             "/admin/transactions", "/admin/monitoring/incidents")
+    for path in paths:
+        assert client.get(path).status_code == 401
+        assert client.get(path, headers=auth(1)).status_code == 403
+        assert client.get(path, headers=auth(9)).status_code == 200
+    rows = [
+        client.get("/admin/organizations", headers=auth(9),
+                   params={"search": "B7 directory", "limit": 10, "skip": offset}).json()
+        for offset in (0, 10, 20)
+    ]
+    assert [len(page) for page in rows] == [10, 10, 4]
+    assert len({row["id"] for page in rows for row in page}) == 24
+    assert any(not row["is_active"] for row in rows[0])
+    assert client.get(f"/admin/organizations/{rows[0][0]['id']}", headers=auth(9)).status_code == 200
+    assert "password_hash" not in client.get("/admin/users/9", headers=auth(9)).json()
+    assert client.get("/admin/users/9", headers=auth(9)).json()["is_platform_admin"] is True
+
+def test_b718_administrative_identity_projection_and_search(portal):
+    client, sessions = portal
+    seed_admin(sessions)
+    with sessions.begin() as db:
+        organization = db.get(Organization, 2)
+        organization.logo_url = "/public/logos/" + "a" * 32
+        db.get(User, 2).email = "unique-search-value@example.org"
+        record_audit(db, "organization_updated", 2, organization_id=2, actor_id=9)
+        record_audit(db, "organization_updated", 2, organization_id=2)
+    headers = auth(9)
+    found = client.get("/admin/users", headers=headers, params={"search": "unique-search-value", "organization_id": 2})
+    assert found.status_code == 200
+    assert [row["id"] for row in found.json()] == [2]
+    assert found.json()[0]["organization_roles"] == ["member"]
+
+    memberships = client.get("/admin/memberships", headers=headers, params={"organization_id": 2}).json()
+    member = next(row for row in memberships["items"] if row["user_id"] == 2)
+    assert member["user"]["full_name"]
+    assert "email" not in member["user"]
+    assert member["organization"]["logo_url"] == "/public/logos/" + "a" * 32
+
+    audit = client.get("/admin/audit-events", headers=headers,
+                       params={"action": "organization_updated", "organization_id": 2}).json()["items"]
+    assert next(row for row in audit if row["actor_type"] == "system")["actor"] is None
+    event = next(row for row in audit if row["actor_type"] == "user")
+    assert event["actor"] == {"id": 9, "full_name": "A6 Admin"}
+    assert event["organization"] == member["organization"]
+    assert client.get("/admin/audit-events", headers=auth(2)).status_code == 403
+
+def test_b719_request_identity_uses_visitor_snapshot_or_account(portal):
+    from app.models.organization_request import OrganizationRequest
+
+    client, sessions = portal
+    seed_admin(sessions)
+    with sessions.begin() as db:
+        db.get(Organization, 1).logo_url = "/public/logos/" + "a" * 32
+        db.add_all([
+            OrganizationRequest(name="Historical account", email="org@example.org", slug="account-history",
+                                organization_type="Test", description="History", status="approved",
+                                requested_by=1, organization_id=1),
+            OrganizationRequest(name="Visitor", email="org@example.org", slug="visitor-history",
+                                organization_type="Test", description="History", requested_by=1,
+                                applicant_name="Original visitor", applicant_email="visitor@example.org"),
+            OrganizationRequest(name="Unlinked", email="org@example.org", slug="unlinked-history",
+                                organization_type="Test", description="History"),
+        ])
+    path = "/admin/requests"
+    rows = {row["name"]: row for row in client.get(path, headers=auth(9)).json()}
+    assert rows["Historical account"]["applicant"] == {"full_name": "Owner", "email": "owner@example.org"}
+    assert rows["Historical account"]["organization"]["logo_url"] == "/public/logos/" + "a" * 32
+    assert rows["Visitor"]["applicant"] == {"full_name": "Original visitor", "email": "visitor@example.org"}
+    assert rows["Unlinked"]["applicant"] is None
+    found = client.get(path, headers=auth(9), params={"search": "owner@example.org", "status": "approved"}).json()
+    assert [row["name"] for row in found] == ["Historical account"]
+    assert "applicant_password_hash" not in rows["Historical account"]
+    assert client.get(path, headers=auth(1)).status_code == 403

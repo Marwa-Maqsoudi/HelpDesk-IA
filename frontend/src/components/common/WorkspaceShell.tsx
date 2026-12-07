@@ -16,7 +16,7 @@ import './workspace-shell.css'
 const preferenceKey = 'helpdesk-ia.workspace.sidebar-collapsed'
 
 type Props = {
-  kind: 'agent' | 'organization'
+  kind: 'agent' | 'organization' | 'admin'
   organization: string
   profile?: string
   role: string
@@ -26,7 +26,7 @@ type Props = {
 }
 
 export function WorkspaceShell({ kind, organization, profile = '', role, unread, links, children }: Props) {
-  const { t } = useTranslation(kind)
+  const { t } = useTranslation(kind === 'admin' ? 'platform' : kind)
   const { t: common } = useTranslation('common')
   const { t: shared } = useTranslation('organization')
   const base = '/' + kind
@@ -36,7 +36,7 @@ export function WorkspaceShell({ kind, organization, profile = '', role, unread,
     try { return localStorage.getItem(preferenceKey) === 'true' } catch { return false }
   })
   const clear = useAuthStore((s) => s.clear)
-  const canSwitch = useAuthStore((s) => (s.session?.workspaces.length ?? 0) > 1)
+  const canSwitch = useAuthStore((s) => (s.session?.workspaces.length ?? 0) > 1) && kind !== 'admin'
 
   function navigation(compact: boolean) {
     return <nav aria-label={t('workspace')}>{links.map(([slug, Icon]) => {
@@ -69,7 +69,7 @@ export function WorkspaceShell({ kind, organization, profile = '', role, unread,
   }
 
   const tenant = <><Building2 size={17} aria-hidden="true" /><span>{organization}</span>{canSwitch && <ChevronDown size={14} aria-hidden="true" />}</>
-  return <div className={kind === 'agent' ? 'agent-shell workspace-shell' : 'org-shell workspace-shell'} data-workspace-collapsed={collapsed}>
+  return <div className={kind === 'agent' ? 'agent-shell workspace-shell' : 'org-shell workspace-shell'} data-workspace-collapsed={collapsed} data-workspace-kind={kind}>
     <a href="#workspace-main" className="sr-only focus:not-sr-only">{t('skip')}</a>
     <aside id="workspace-sidebar" className="workspace-sidebar">
       <Link to={base}><Logo variant={collapsed ? 'symbol' : 'horizontal'} className="workspace-logo" /></Link>

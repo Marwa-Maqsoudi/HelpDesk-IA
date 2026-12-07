@@ -18,6 +18,17 @@ class ActivationResponse(BaseModel):
     audit_event_id: int
 
 
+class OrganizationIdentity(BaseModel):
+    id: int
+    name: str
+    logo_url: str | None
+
+
+class UserIdentity(BaseModel):
+    id: int
+    full_name: str
+
+
 class AuditItem(BaseModel):
     id: int
     occurred_at: datetime
@@ -31,6 +42,8 @@ class AuditItem(BaseModel):
     source_type: str | None
     source_id: int | None
     details: dict[str, str]
+    actor: UserIdentity | None = None
+    organization: OrganizationIdentity | None = None
 
 
 class AuditPage(BaseModel):
@@ -48,6 +61,8 @@ class MembershipItem(BaseModel):
     quota_suspended: bool
     user_active: bool
     organization_active: bool
+    user: UserIdentity
+    organization: OrganizationIdentity
 
 
 class MembershipPage(BaseModel):

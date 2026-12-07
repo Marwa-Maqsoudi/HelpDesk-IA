@@ -22,7 +22,7 @@ export function Empty() {
   return <EmptyState title={t('empty')} description={t('emptyDescription')} />
 }
 
-export function Panel({ title, children, icon, action }: { title: string; children: ReactNode; icon?: ReactNode; action?: ReactNode }) {
+export function Panel({ title, children, icon, action }: { title: ReactNode; children: ReactNode; icon?: ReactNode; action?: ReactNode }) {
   return <section className="agent-panel"><header className="agent-panel-heading"><h2>{icon}{title}</h2>{action}</header>{children}</section>
 }
 

@@ -257,7 +257,7 @@ function watchSettingsLayout(onChange: () => void) {
   return () => media.removeEventListener('change', onChange)
 }
 
-export function Settings({ roleName, horizontal = false }: { roleName?: string; horizontal?: boolean }) {
+export function Settings({ roleName, horizontal = false, platform = false }: { roleName?: string; horizontal?: boolean; platform?: boolean }) {
   const { t } = useTranslation('agent')
   const scope = useAgent()
   const profile = useAuthStore((s) => s.session?.profile)
@@ -289,7 +289,7 @@ export function Settings({ roleName, horizontal = false }: { roleName?: string; 
         <Panel title={t('personalInformation')} icon={<UserRound />}>
           <div className="agent-settings-identity">
             <span className="agent-avatar" aria-hidden="true">{initials}</span>
-            <div><strong>{profile?.full_name}</strong><p>{organization} · {roleName ?? t('role')}</p></div>
+            <div><strong>{profile?.full_name}</strong><p>{!platform && <>{organization} · </>}{roleName ?? t('role')}</p></div>
           </div>
           <form className="agent-settings-form" key={profile?.full_name} onSubmit={(event) => {
             event.preventDefault()
@@ -298,7 +298,7 @@ export function Settings({ roleName, horizontal = false }: { roleName?: string; 
           }}>
             <label>{t('fullName')}<Input name="name" required minLength={2} maxLength={150} defaultValue={profile?.full_name} autoComplete="name" /></label>
             <label>{t('emailAddress')}<span className="agent-readonly-field"><Mail /><Input readOnly value={profile?.email ?? ''} /><LockKeyhole /></span></label>
-            <label>{t('organization')}<span className="agent-readonly-field"><Globe2 /><Input readOnly value={organization ?? ''} /><LockKeyhole /></span></label>
+            {!platform && <label>{t('organization')}<span className="agent-readonly-field"><Globe2 /><Input readOnly value={organization ?? ''} /><LockKeyhole /></span></label>}
             {changeName.error && <div className="agent-form-wide"><QueryError error={changeName.error} /></div>}
             {changeName.isSuccess && <p className="agent-form-wide" role="status">{t('updatedSuccessfully')}</p>}
             <div className="agent-form-wide agent-form-actions"><Button type="submit" disabled={changeName.isPending}>{t('saveChanges')}</Button></div>
